@@ -37,7 +37,7 @@ function findInvalidBytes (type, object) {
     for (const field of type.fieldsArray) {
         // protobuf.js ignores inherited properties.
         const value = Object.hasOwn(object, field.name) ? object[field.name] : undefined;
-        if (value === undefined || value === null) {
+        if (value === undefined || value === null || (field.type !== 'bytes' && !(field.resolvedType instanceof protobufjs.Type))) {
             continue;
         }
         let items = [[field.name, value]];
@@ -53,7 +53,7 @@ function findInvalidBytes (type, object) {
                     return path;
                 }
             }
-            else if (field.resolvedType instanceof protobufjs.Type) {
+            else {
                 const inner = findInvalidBytes(field.resolvedType, item);
                 if (inner) {
                     return `${path}.${inner}`;

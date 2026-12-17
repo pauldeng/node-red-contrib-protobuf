@@ -40,13 +40,12 @@ function createNodeHelpers (node) {
     // Only push a status update when it actually changes. node.status()
     // emits a runtime event per call, so skipping no-op updates keeps the
     // per-message hot path cheap on busy flows.
-    let lastStatusKey = null;
+    let last = {};
     function setStatus (status) {
-        const key = status.fill + '|' + status.shape + '|' + status.text;
-        if (key === lastStatusKey) {
+        if (status.text === last.text && status.fill === last.fill && status.shape === last.shape) {
             return;
         }
-        lastStatusKey = key;
+        last = status;
         node.status(status);
     }
 

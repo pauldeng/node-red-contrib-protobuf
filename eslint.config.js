@@ -1,6 +1,7 @@
 const js = require('@eslint/js');
 
 const commonGlobals = {
+    AbortSignal: 'readonly',
     Buffer: 'readonly',
     __dirname: 'readonly',
     clearTimeout: 'readonly',

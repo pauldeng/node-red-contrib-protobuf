@@ -170,8 +170,10 @@ module.exports = function (RED) {
                 setStatus({fill: 'green', shape: 'dot', text: 'Processed'});
             }
             if (node.delimited && node.delimitedOutput !== 'array') {
+                // The output replaces the payload, so do not clone it for each frame.
+                const envelope = { ...msg, payload: undefined };
                 for (const object of decoded) {
-                    const outMsg = RED.util.cloneMessage(msg);
+                    const outMsg = RED.util.cloneMessage(envelope);
                     outMsg.payload = object;
                     send(outMsg);
                 }

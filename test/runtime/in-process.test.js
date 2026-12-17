@@ -8,7 +8,9 @@
 // - the stricter base64 check must not stay in protobuf.js, which other packages can share;
 // - the debounce timer of the watcher: a real Node-RED shows no sign when a reload finds the file
 //   absent, so no real event can say that it has run, and only a controlled clock is exact;
+// - a change in the short time between two steps of a reload needs an exact moment;
 // - an fs.watch error after a successful watch needs an OS fault, for example a full inotify limit.
+const { EventEmitter, once } = require("node:events");
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -110,6 +112,44 @@ test("a file that is absent during a save is waited for, with no error, and load
     assert.equal(node.protoTypes.lookupType("After").name, "After");
     node.closeWatchers();
   } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// The second content is valid, or it imports a file that does not exist.
+for (const second of ['message M { string second = 1; }', 'import "absent.proto";']) test(`a change at the end of a reload is not lost: ${second}`, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pb-watch-race-"));
+  const file = path.join(dir, "schema.proto");
+  const write = (text) => fs.writeFileSync(file, `syntax = "proto3"; ${text}`);
+  let Node;
+  let close;
+  let reloads = 0;
+  const events = new EventEmitter();
+  registerProtofile({
+    nodes: {
+      createNode(node) {
+        node.on = (_event, listener) => (close = listener);
+        // This message is the last step that a user sees. Change the file at exactly this time, once.
+        node.log = node.error = () => {
+          if (++reloads === 1) write("message M { string third = 1; }");
+          else events.emit("second reload");
+        };
+      },
+      registerType: (_type, constructor) => (Node = constructor),
+    },
+    httpAdmin: { post() {} },
+    auth: { needsPermission: () => () => {} },
+    library: { register() {} },
+  });
+  write("message M { string first = 1; }");
+  const node = new Node({ protopath: file });
+  try {
+    const reloaded = once(events, "second reload", { signal: AbortSignal.timeout(5_000) });
+    write(second);
+    await reloaded;
+    assert.ok(node.protoTypes.lookupType("M").fields.third);
+  } finally {
+    close();
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });

@@ -177,35 +177,47 @@ module.exports = function (RED) {
 
         let watchedFiles = [];
 
-        protoFileNode.load = function () {
+        // Returns the error of a failed load, and keeps the last good schema.
+        const load = function () {
             const root = new Root();
             try {
                 protoFileNode.protoTypes = loadProtoTypes(protoFileNode, root);
                 watchedFiles = filesToWatch(root);
-                return true;
+                return null;
             }
             catch (error) {
                 // Keep watching what was watched, and add the files that this load tried.
                 // An absent file or import is then loaded when it appears.
                 watchedFiles = [...new Set([...watchedFiles, ...filesToWatch(root)])];
-                protoFileNode.error('Proto file could not be loaded. ' + error);
-                return false;
+                return error;
             }
         };
+        const reportError = (error) => protoFileNode.error('Proto file could not be loaded. ' + error);
         protoFileNode.closeWatchers = function () {
             (protoFileNode.protoFileWatchers || []).forEach((watcher) => watcher.close());
             protoFileNode.protoFileWatchers = [];
         };
         const reloadFromDisk = function () {
-            // A configured file can be absent for a moment during a save: wait for it.
-            // An absent import is tried: the load works if the import is no longer needed,
-            // and otherwise it logs the error and keeps the last good schema.
-            if ([].concat(protoFileNode.protopath).every((configured) => fs.existsSync(configured))) {
-                if (protoFileNode.load()) {
-                    protoFileNode.log('Protobuf file changed on disk. Reloaded.');
+            let before;
+            let error;
+            do {
+                // Watch before the load, so that a change during the load starts another reload.
+                // If the load finds other imports, watch those and load again.
+                before = watchedFiles.join();
+                protoFileNode.watchProtopath();
+                // A configured file can be absent for a moment during a save: wait for it.
+                if (![].concat(protoFileNode.protopath).every((configured) => fs.existsSync(configured))) {
+                    return;
                 }
+                // An absent import is tried: the load works if the import is no longer needed.
+                error = load();
+            } while (watchedFiles.join() !== before);
+            if (error) {
+                reportError(error);
             }
-            protoFileNode.watchProtopath();
+            else {
+                protoFileNode.log('Protobuf file changed on disk. Reloaded.');
+            }
         };
         protoFileNode.watchProtopath = function () {
             protoFileNode.closeWatchers();
@@ -238,7 +250,10 @@ module.exports = function (RED) {
             clearTimeout(reloadTimer);
             protoFileNode.closeWatchers();
         });
-        protoFileNode.load();
+        const firstError = load();
+        if (firstError) {
+            reportError(firstError);
+        }
         // Inline definitions have no file to watch. A failed first load still
         // watches the files it tried.
         if (protoFileNode.sourceType !== 'inline' && protoFileNode.watchFile) {
