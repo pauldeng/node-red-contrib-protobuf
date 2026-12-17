@@ -1,16 +1,13 @@
 "use strict";
 
-// ProtoJSON and Text Format on the encode and decode nodes, in one real Node-RED process. Each case
-// has its own node, a Catch node and a Complete node, as in defects.test.js. Case fields: node, config
-// (node settings), type, payload ({ vt, v }), out (output payloads: hex of a Buffer, a string, else
-// the object as JSON text), caught and warned (texts, string or RegExp), status ({ fill, text }).
-const { after, before, describe, it } = require("node:test");
-const assert = require("node:assert/strict");
+// ProtoJSON and Text Format on the encode and decode nodes, in one real Node-RED process (see
+// helpers/table.js for the case fields).
+const { after } = require("node:test");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const protobuf = require("protobufjs");
-const { startNodeRed } = require("../helpers/node-red.js");
+const { defineTable } = require("../helpers/table.js");
 
 // A file, because the imports of Timestamp and Any need a real path.
 const PROTO =
@@ -148,46 +145,5 @@ for (const outputFormat of ["protojson", "textformat"]) {
 // The object format keeps its own text. M can contain itself, so the miss counts as nested.
 add({ id: "missing-top-object", node: "decode", payload: bin(NO_NAME), caught: ["Error: Required field is missing in a nested or recursive message: missing required 'n'"], status: FAILED });
 
-function matches(actual, wanted = []) {
-  assert.equal(actual.length, wanted.length, `expected ${JSON.stringify(wanted)}, got ${JSON.stringify(actual)}`);
-  wanted.forEach((w, i) => (w instanceof RegExp ? assert.match(actual[i], w) : assert.equal(actual[i], w)));
-}
-
-describe("ProtoJSON and Text Format", () => {
-  let nr;
-  before(async () => {
-    const flows = [{ id: "pf", type: "protobuf-file", protopath: protoPath, watchFile: false }];
-    for (const c of cases) {
-      flows.push(
-        { id: `${c.id}-in`, type: "inject", z: "tab", props: [{ p: "payload", v: c.payload.v, vt: c.payload.vt }], wires: [[c.id]] },
-        { id: c.id, type: c.node, z: "tab", protofile: "pf", protoType: c.type, ...c.config, wires: [[`${c.id}-out`]] },
-        { id: `${c.id}-catch`, type: "catch", z: "tab", scope: [c.id], wires: [[`${c.id}-err`]] },
-        { id: `${c.id}-complete`, type: "complete", z: "tab", scope: [c.id], wires: [[`${c.id}-done`]] },
-        { id: `${c.id}-out`, type: "debug", z: "tab", complete: "payload", targetType: "msg", tosidebar: true, wires: [] },
-        { id: `${c.id}-err`, type: "debug", z: "tab", complete: "error.message", targetType: "msg", tosidebar: true, wires: [] },
-        { id: `${c.id}-done`, type: "debug", z: "tab", complete: "payload", targetType: "msg", tosidebar: true, wires: [] },
-      );
-    }
-    nr = await startNodeRed();
-    await nr.deploy([{ id: "tab", type: "tab", label: "formats" }, ...flows]);
-  });
-  after(async () => {
-    await nr.stop();
-    fs.rmSync(dir, { recursive: true, force: true });
-  });
-
-  for (const c of cases) {
-    it(c.id, async () => {
-      const start = nr.mark();
-      await nr.inject(`${c.id}-in`);
-      await nr.waitFor("debug", (d) => d.id === `${c.id}-done` || d.id === `${c.id}-err`, { after: start });
-      const seen = nr.history(start);
-      const debugs = (id) => seen.filter((r) => r.kind === "debug" && r.data.id === id).map((r) => r.data);
-      matches(debugs(`${c.id}-out`).map((d) => (typeof d.msg === "string" ? d.msg : JSON.stringify(d.msg))), c.out);
-      matches(debugs(`${c.id}-err`).map((d) => d.msg), c.caught);
-      matches(debugs(c.id).filter((d) => d.level === 30).map((d) => d.msg), c.warned);
-      const statuses = seen.filter((r) => r.kind === "status" && r.id === c.id).map((r) => r.data);
-      assert.deepEqual(statuses.at(-1) && { fill: statuses.at(-1).fill, text: statuses.at(-1).text }, c.status);
-    });
-  }
-});
+defineTable("ProtoJSON and Text Format", { configs: [{ id: "pf", type: "protobuf-file", protopath: protoPath, watchFile: false }], cases, pf: () => "pf" });
+after(() => fs.rmSync(dir, { recursive: true, force: true }));

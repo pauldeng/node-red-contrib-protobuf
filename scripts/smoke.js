@@ -49,7 +49,7 @@ async function main() {
     await assert.rejects(access(path.join(installed, "test")), { code: "ENOENT" });
     await access(path.join(consumer, "node_modules", "protobufjs", "package.json"));
 
-    const example = JSON.parse(await readFile(path.join(root, "examples", "09 edition 2026 round trip.json"), "utf8"));
+    const example = JSON.parse(await readFile(path.join(installed, "examples", "09 edition 2026 round trip.json"), "utf8"));
     // The editor puts imported nodes on a tab; do the same here. Config nodes have no tab.
     await nr.deploy([
       { id: "smoke-tab", type: "tab", label: "smoke" },
@@ -71,7 +71,11 @@ async function main() {
   }
 }
 
-main().catch((err) => {
-  console.error(`smoke: FAIL ${err.stack ?? err}`);
-  process.exitCode = 1;
-});
+(async () => {
+  try {
+    await main();
+  } catch (err) {
+    console.error(`smoke: FAIL ${err.stack ?? err}`);
+    process.exitCode = 1;
+  }
+})();

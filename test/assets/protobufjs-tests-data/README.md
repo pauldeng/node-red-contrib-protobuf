@@ -2,11 +2,11 @@
 
 These fixtures mirror the `.proto` files from:
 
-https://github.com/protobufjs/protobuf.js/tree/master/tests/data
+https://github.com/protobufjs/protobuf.js/tree/protobufjs-v8.8.1/tests/data
 
-Imported upstream revision:
+Imported upstream tag `protobufjs-v8.8.1`, revision:
 
-`6b57a8a39f9c2524df59f6bf48e9f5b47a0a6892`
+`798b4c942cca81a7ae0a2694f28ecd2985d386c9`
 
 Only `.proto` files and relevant license files are copied. Generated upstream
 JavaScript, TypeScript declarations, JSON, binary, and text fixtures are not

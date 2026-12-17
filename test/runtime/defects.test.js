@@ -1,16 +1,8 @@
 "use strict";
 
-// Defects of the encode and decode nodes, in one real Node-RED process. Each case has its own node,
-// a Catch and a Complete node for it. The Complete node fires when the node calls done() without an
-// error, and the Catch node when it calls done(error): after one of them, everything that the node
-// did for the input (sends, warnings, status) has been recorded.
-// Case fields: node ("encode" or "decode"), config (node settings), schema (key of SCHEMAS), type,
-// payload ({ vt, v }, none for an undefined payload), func (function node code before the node, optional), protobufType (msg.protobufType, optional), and
-// the expectation: out (output payloads: hex of a Buffer, else the object), caught and warned (texts,
-// string or RegExp), status (last status text, and fill). Lists default to empty.
-const { after, before, describe, it } = require("node:test");
-const assert = require("node:assert/strict");
-const { startNodeRed } = require("../helpers/node-red.js");
+// Defects of the encode and decode nodes, in one real Node-RED process (see helpers/table.js for
+// the case fields). `schema` is the key of SCHEMAS.
+const { defineTable } = require("../helpers/table.js");
 
 const P2 = 'syntax = "proto2";\n';
 const SCHEMAS = {
@@ -202,52 +194,8 @@ add({ id: "base64-inherited", node: "encode", schema: "bytes", type: "Blob", pay
 add({ id: "base64-fromobject-bad", node: "encode", config: { ...FROM_OBJECT, inputBytesType: "Base64Url" }, schema: "bytes", type: "Blob", payload: { vt: "json", v: '{"data":"!!!"}' }, caught: [/^Error: Message is not valid under selected message type\. .*invalid encoding/], status: { fill: "red", text: "Message invalid" } });
 add({ id: "base64-fromobject-good", node: "encode", config: { ...FROM_OBJECT, inputBytesType: "Base64Url" }, schema: "bytes", type: "Blob", payload: { vt: "json", v: '{"data":"A-_B"}' }, out: ["0a0303efc1"], status: { fill: "green", text: "Processed" } });
 
-function matches(actual, wanted = []) {
-  assert.equal(actual.length, wanted.length, `expected ${JSON.stringify(wanted)}, got ${JSON.stringify(actual)}`);
-  wanted.forEach((w, i) => (w instanceof RegExp ? assert.match(actual[i], w) : assert.equal(actual[i], w)));
-}
-
-describe("encode and decode defects", () => {
-  let nr;
-  before(async () => {
-    const flows = [];
-    for (const [key, source] of Object.entries(SCHEMAS)) {
-      flows.push({ id: `pf-${key}`, type: "protobuf-file", sourceType: "inline", protocontent: source, watchFile: false });
-    }
-    for (const c of cases) {
-      const props = [{ p: "protobufType", v: c.protobufType ?? "", vt: "str" }];
-      if (c.protobufType === undefined) props.shift();
-      if (c.payload) props.unshift({ p: "payload", v: c.payload.v, vt: c.payload.vt });
-      flows.push(
-        { id: `${c.id}-in`, type: "inject", z: "tab", props, wires: [[c.func ? `${c.id}-func` : c.id]] },
-        ...(c.func ? [{ id: `${c.id}-func`, type: "function", z: "tab", func: c.func, outputs: 1, wires: [[c.id]] }] : []),
-        { id: c.id, type: c.node, z: "tab", protofile: `pf-${c.schema}`, protoType: c.type, ...c.config, wires: [[`${c.id}-out`]] },
-        { id: `${c.id}-catch`, type: "catch", z: "tab", scope: [c.id], wires: [[`${c.id}-err`]] },
-        { id: `${c.id}-complete`, type: "complete", z: "tab", scope: [c.id], wires: [[`${c.id}-done`]] },
-        { id: `${c.id}-out`, type: "debug", z: "tab", complete: "payload", targetType: "msg", tosidebar: true, wires: [] },
-        { id: `${c.id}-err`, type: "debug", z: "tab", complete: "error.message", targetType: "msg", tosidebar: true, wires: [] },
-        { id: `${c.id}-done`, type: "debug", z: "tab", complete: "payload", targetType: "msg", tosidebar: true, wires: [] },
-      );
-    }
-    nr = await startNodeRed();
-    await nr.deploy([{ id: "tab", type: "tab", label: "defects" }, ...flows]);
-  });
-  after(async () => {
-    await nr.stop();
-  });
-
-  for (const c of cases) {
-    it(c.id, async () => {
-      const start = nr.mark();
-      await nr.inject(`${c.id}-in`);
-      await nr.waitFor("debug", (d) => d.id === `${c.id}-done` || d.id === `${c.id}-err`, { after: start });
-      const seen = nr.history(start);
-      const debugs = (id) => seen.filter((r) => r.kind === "debug" && r.data.id === id).map((r) => r.data);
-      matches(debugs(`${c.id}-out`).map((d) => (typeof d.msg === "string" ? d.msg : JSON.stringify(d.msg))), c.out);
-      matches(debugs(`${c.id}-err`).map((d) => d.msg), c.caught);
-      matches(debugs(c.id).filter((d) => d.level === 30).map((d) => d.msg), c.warned);
-      const statuses = seen.filter((r) => r.kind === "status" && r.id === c.id).map((r) => r.data);
-      assert.deepEqual(statuses.at(-1) && { fill: statuses.at(-1).fill, text: statuses.at(-1).text }, c.status);
-    });
-  }
+defineTable("encode and decode defects", {
+  configs: Object.entries(SCHEMAS).map(([key, source]) => ({ id: `pf-${key}`, type: "protobuf-file", sourceType: "inline", protocontent: source, watchFile: false })),
+  cases,
+  pf: (c) => `pf-${c.schema}`,
 });

@@ -14,11 +14,11 @@ const NOT_LOADED = /Proto file could not be loaded/;
 const BYTES = JSON.stringify([0x0a, 0x01, 0x78, 0x10, 0x05]);
 
 // A schema node with a decode node behind it. Each inject gives a decoded object or an error text.
-function flow(protopath, watchFile = true, suffix = "") {
+function flow(protopath, watchFile = true, suffix = "", bytes = BYTES) {
   return [
     TAB,
     { id: `pf:${suffix}`, type: "protobuf-file", name: `schema${suffix}`, sourceType: "file", protopath, watchFile },
-    { id: `inj:${suffix}`, type: "inject", z: TAB.id, name: "", props: [{ p: "payload" }], payload: BYTES, payloadType: "bin", once: false, x: 0, y: 0, wires: [[`dec:${suffix}`]] },
+    { id: `inj:${suffix}`, type: "inject", z: TAB.id, name: "", props: [{ p: "payload" }], payload: bytes, payloadType: "bin", once: false, x: 0, y: 0, wires: [[`dec:${suffix}`]] },
     { id: `dec:${suffix}`, type: "decode", z: TAB.id, name: "", protofile: `pf:${suffix}`, protoType: "Msg", x: 0, y: 0, wires: [[`out:${suffix}`]] },
     { id: `out:${suffix}`, type: "debug", z: TAB.id, name: "", active: true, tosidebar: true, complete: "payload", targetType: "msg", x: 0, y: 0, wires: [] },
     { id: `catch:${suffix}`, type: "catch", z: TAB.id, name: "", scope: [`dec:${suffix}`], uncaught: false, x: 0, y: 0, wires: [[`err:${suffix}`]] },
@@ -34,8 +34,11 @@ describe("schema file watching", () => {
     dir = await fs.mkdtemp(path.join(os.tmpdir(), "pb-watch-"));
   });
   after(async () => {
-    await nr?.stop();
-    await fs.rm(dir, { recursive: true, force: true });
+    try {
+      await nr?.stop();
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
   });
 
   const write = (name, text) => fs.writeFile(path.join(dir, name), text);
@@ -65,11 +68,14 @@ describe("schema file watching", () => {
     await write("dep.proto", 'syntax = "proto3";\nmessage Dep { string d = 1; }\n');
     const main = (extra) => `syntax = "proto3";\nimport "google/protobuf/any.proto";\nimport "dep.proto";\nmessage Msg { string name = 1; Dep d = 3; ${extra} }\n`;
     await write("main.proto", main(""));
-    await nr.deploy(flow(path.join(dir, "main.proto"), true, "m"));
+    // name = "x", and d = { d: "y", age: 5 }: only the changed import has the field age
+    await nr.deploy(flow(path.join(dir, "main.proto"), true, "m", JSON.stringify([0x0a, 0x01, 0x78, 0x1a, 0x05, 0x0a, 0x01, 0x79, 0x10, 0x05])));
+    assert.deepEqual(await decode("m"), { name: "x", d: { d: "y" } });
     const m = nr.mark();
     await write("dep.proto", 'syntax = "proto3";\nmessage Dep { string d = 1; int32 age = 2; }\n');
     await reloaded(m);
     assert.deepEqual(logs(m).filter((l) => /ENOENT/.test(l)), []);
+    assert.deepEqual(await decode("m"), { name: "x", d: { d: "y", age: 5 } });
   });
 
   test("a schema file that is created after the deploy loads", async () => {
@@ -104,6 +110,7 @@ describe("schema file watching", () => {
     await write("fix.proto", "syntax = \"proto3\";\nmessage Msg { string name = 1; int32 age = ");
     await nr.waitFor("log", (l) => NOT_LOADED.test(l), { after: m });
     assert.deepEqual(await decode("f"), { name: "x" });
+    assert.equal(logs(m).filter((l) => RELOADED.test(l)).length, 0, "a failed reload is not logged as a success");
     const m2 = nr.mark();
     await write("fix.proto", 'syntax = "proto3";\nmessage Msg { string name = 1; int32 age = 2; }\n');
     await reloaded(m2);
@@ -151,20 +158,31 @@ describe("schema file watching", () => {
     assert.deepEqual(seen.filter((l) => /\[error\]/.test(l)), []);
   });
 
-  test("Watch file off does not reload (barrier: a watched sibling in the same folder reloads later)", async () => {
-    const off = 'syntax = "proto3";\nmessage Msg { string name = 1; }\n';
-    await write("off.proto", off);
-    await write("on.proto", off);
-    const second = flow(path.join(dir, "on.proto"), true, "n").filter((n) => n.id !== TAB.id);
-    await nr.deploy([...flow(path.join(dir, "off.proto"), false, "o"), ...second]);
+  test("two configured files: a change to either one reloads", async () => {
+    await write("one.proto", 'syntax = "proto3";\nmessage Msg { string name = 1; }\n');
+    await write("two.proto", 'syntax = "proto3";\nmessage Aux { int32 v = 1; }\n');
+    await nr.deploy(flow(`${path.join(dir, "one.proto")},${path.join(dir, "two.proto")}`, true, "mf"));
+    assert.deepEqual(await decode("mf"), { name: "x" });
     const m = nr.mark();
-    await write("off.proto", 'syntax = "proto3";\nmessage Msg { string name = 1; int32 age = 2; }\n');
-    await write("on.proto", 'syntax = "proto3";\nmessage Msg { string name = 1; int32 age = 2; }\n');
-    // Both events reach one event loop in order. A watcher on off.proto would log before this.
+    await write("two.proto", 'syntax = "proto3";\nmessage Aux { int32 v = 1; int32 w = 2; }\n');
     await reloaded(m);
-    assert.equal(logs(m).filter((l) => RELOADED.test(l)).length, 1);
+    const m2 = nr.mark();
+    await write("one.proto", 'syntax = "proto3";\nmessage Msg { string name = 1; int32 age = 2; }\n');
+    await reloaded(m2);
+    assert.deepEqual(await decode("mf"), { name: "x", age: 5 });
+  });
+
+  test("Watch file off registers no watcher", { skip: process.platform !== "linux" }, async () => {
+    // Method: see the redeploy test below. A file that is not watched adds no inotify watch.
+    const pid = await findPid(nr.userDir);
+    await write("off.proto", 'syntax = "proto3";\nmessage Msg { string name = 1; }\n');
+    await nr.deploy([TAB]);
+    const empty = await inotifyWatches(pid);
+    await nr.deploy(flow(path.join(dir, "off.proto"), false, "o"));
     assert.deepEqual(await decode("o"), { name: "x" });
-    assert.deepEqual(await decode("n"), { name: "x", age: 5 });
+    assert.equal(await inotifyWatches(pid), empty);
+    await nr.deploy(flow(path.join(dir, "off.proto"), true, "o"));
+    assert.ok((await inotifyWatches(pid)) > empty, "the method sees a watcher");
   });
 
   test("a missing folder logs the load error, one watch error, and the node stays usable", async () => {
@@ -201,10 +219,19 @@ describe("schema file watching", () => {
   });
 });
 
+// The target of a link, or "" if the process or file descriptor is gone or not ours.
+async function link(file) {
+  try {
+    return await fs.readlink(file);
+  } catch {
+    return "";
+  }
+}
+
 // Node-RED renames its process, so the command line is no help. The harness starts it with the user folder as its cwd.
 async function findPid(userDir) {
   for (const name of await fs.readdir("/proc")) {
-    if (/^\d+$/.test(name) && (await fs.readlink(`/proc/${name}/cwd`).catch(() => "")) === userDir) return name;
+    if (/^\d+$/.test(name) && (await link(`/proc/${name}/cwd`)) === userDir) return name;
   }
   throw new Error("Node-RED process not found");
 }
@@ -212,7 +239,7 @@ async function findPid(userDir) {
 async function inotifyWatches(pid) {
   let count = 0;
   for (const fd of await fs.readdir(`/proc/${pid}/fd`)) {
-    if ((await fs.readlink(`/proc/${pid}/fd/${fd}`).catch(() => "")) !== "anon_inode:inotify") continue;
+    if ((await link(`/proc/${pid}/fd/${fd}`)) !== "anon_inode:inotify") continue;
     const info = await fs.readFile(`/proc/${pid}/fdinfo/${fd}`, "utf8");
     count += info.split("\n").filter((line) => line.startsWith("inotify wd:")).length;
   }

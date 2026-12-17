@@ -54,8 +54,11 @@ describe("binary descriptor schema", () => {
     dir = await fs.mkdtemp(path.join(os.tmpdir(), "pb-desc-"));
   });
   after(async () => {
-    await nr?.stop();
-    await fs.rm(dir, { recursive: true, force: true });
+    try {
+      await nr?.stop();
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
   });
 
   // Inject, and give the messages of each debug node that it reaches.

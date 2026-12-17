@@ -1,74 +1,9 @@
 const { test, expect } = require('@playwright/test');
-const childProcess = require('node:child_process');
-const fs = require('node:fs/promises');
-const http = require('node:http');
-const net = require('node:net');
-const os = require('node:os');
 const path = require('node:path');
-const { setTimeout: delay } = require('node:timers/promises');
+const { startNodeRed: startNodeRedProcess } = require('../helpers/node-red.js');
 
 const repoRoot = path.resolve(__dirname, '../..');
-const nodeRedBin = path.join(repoRoot, 'node_modules', '.bin', 'node-red');
 const protoPath = path.join(repoRoot, 'test', 'assets', 'test.proto');
-
-async function getFreePort () {
-    const server = net.createServer();
-
-    await new Promise((resolve, reject) => {
-        server.once('error', reject);
-        server.listen(0, '127.0.0.1', resolve);
-    });
-
-    const address = server.address();
-    await new Promise((resolve, reject) => {
-        server.once('error', reject);
-        server.close(resolve);
-    });
-
-    return address.port;
-}
-
-async function waitForEditor (baseUrl, processOutput) {
-    const deadline = Date.now() + 30000;
-    let lastError;
-
-    while (Date.now() < deadline) {
-        try {
-            await new Promise((resolve, reject) => {
-                const request = http.get(baseUrl, (response) => {
-                    response.resume();
-                    if (response.statusCode === 200) {
-                        resolve();
-                        return;
-                    }
-                    reject(new Error(`Node-RED returned HTTP ${response.statusCode}`));
-                });
-
-                request.once('error', reject);
-                request.setTimeout(1000, () => {
-                    request.destroy(new Error('Node-RED editor request timed out'));
-                });
-            });
-            return;
-        }
-        catch (error) {
-            lastError = error;
-            await delay(250);
-        }
-    }
-
-    throw new Error(`Node-RED did not start in time: ${lastError}\n${processOutput.join('')}`);
-}
-
-async function waitForExit (processHandle) {
-    if (processHandle.exitCode !== null) {
-        return;
-    }
-
-    await new Promise((resolve) => {
-        processHandle.once('exit', resolve);
-    });
-}
 
 function encodeDecodeFlow () {
     const testPayload = {
@@ -156,69 +91,18 @@ function encodeDecodeFlow () {
 }
 
 async function startNodeRed () {
-    const userDir = await fs.mkdtemp(path.join(os.tmpdir(), 'node-red-protobuf-ui-'));
-    const nodeModulesDir = path.join(userDir, 'node_modules');
-    const scopeDir = path.join(nodeModulesDir, '@pauldeng');
-    const moduleLink = path.join(scopeDir, 'node-red-contrib-protobuf');
-    const settingsPath = path.join(userDir, 'settings.js');
-    const flowPath = path.join(userDir, 'flows.json');
-    const port = await getFreePort();
-    const baseUrl = `http://127.0.0.1:${port}`;
-    const processOutput = [];
-
-    await fs.mkdir(scopeDir, { recursive: true });
-    await fs.symlink(repoRoot, moduleLink, process.platform === 'win32' ? 'junction' : 'dir');
-    await fs.writeFile(
-        path.join(userDir, 'package.json'),
-        JSON.stringify({
-            private: true,
-            dependencies: {
-                '@pauldeng/node-red-contrib-protobuf': `file:${repoRoot}`,
-            },
-        }, null, 2),
-    );
-    await fs.writeFile(flowPath, JSON.stringify(encodeDecodeFlow(), null, 2));
-    await fs.writeFile(settingsPath, [
-        'module.exports = {',
-        '    flowFile: "flows.json",',
-        '    credentialSecret: false,',
-        '    logging: { console: { level: "fatal", metrics: false, audit: false } },',
-        '    externalModules: { palette: { allowInstall: false, allowUpload: false } },',
-        '    editorTheme: { tours: false },',
-        '};',
-        '',
-    ].join('\n'));
-
-    const processHandle = childProcess.spawn(nodeRedBin, [
-        '--userDir', userDir,
-        '--settings', settingsPath,
-        '--port', String(port),
-        '--no-telemetry',
-    ], {
-        cwd: repoRoot,
-        stdio: ['ignore', 'pipe', 'pipe'],
-    });
-
-    processHandle.stdout.on('data', (data) => processOutput.push(data.toString()));
-    processHandle.stderr.on('data', (data) => processOutput.push(data.toString()));
-
+    const nr = await startNodeRedProcess();
     try {
-        await waitForEditor(baseUrl, processOutput);
+        await nr.deploy(encodeDecodeFlow());
+    } catch (err) {
+        await nr.stop();
+        throw err;
     }
-    catch (error) {
-        processHandle.kill();
-        await waitForExit(processHandle);
-        await fs.rm(userDir, { recursive: true, force: true });
-        throw error;
-    }
-
     return {
-        baseUrl,
-        processOutput,
-        async stop () {
-            processHandle.kill();
-            await waitForExit(processHandle);
-            await fs.rm(userDir, { recursive: true, force: true });
+        baseUrl: nr.base,
+        stop: nr.stop,
+        get processOutput () {
+            return nr.history().filter((record) => record.kind === 'log').map((record) => `${record.data}\n`);
         },
     };
 }
