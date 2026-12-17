@@ -1,4 +1,6 @@
 const protobufjs = require('protobufjs');
+const protojson = require('protobufjs/ext/protojson');
+const textformat = require('protobufjs/ext/textformat');
 const { canContainItself, createNodeHelpers } = require('../lib/message-type');
 
 // Map the node config to a protobuf.js toObject() options object. Absent keys
@@ -90,9 +92,18 @@ function convertBytesToBase64Url (messageType, object) {
     return object;
 }
 
-function decodeToObject (messageType, message, options, bytesType) {
-    const object = messageType.toObject(message, options);
-    return bytesType === 'Base64Url' ? convertBytesToBase64Url(messageType, object) : object;
+function decodeToObject (messageType, message, node) {
+    if (node.outputFormat !== 'object') {
+        try {
+            return node.outputFormat === 'protojson' ? protojson.toJson(messageType, message) : textformat.toText(messageType, message);
+        }
+        catch (error) {
+            // For example, an Any message whose type is not in the schema.
+            throw new Error(`${node.outputFormat === 'protojson' ? 'ProtoJSON' : 'Text Format'} output failed: ${error.message}`, { cause: error });
+        }
+    }
+    const object = messageType.toObject(message, node.decodeOptions);
+    return node.bytesType === 'Base64Url' ? convertBytesToBase64Url(messageType, object) : object;
 }
 
 function isTopLevelMiss (messageType, exception) {
@@ -113,9 +124,23 @@ module.exports = function (RED) {
         this.delimitedOutput = config.delimitedOutput || 'messages';
         this.decodeOptions = buildDecodeOptions(config);
         this.bytesType = config.bytesType;
+        this.outputFormat = config.outputFormat === 'protojson' || config.outputFormat === 'textformat' ? config.outputFormat : 'object';
         const node = this;
 
+        // Only the object format forwards a message with a missing required field at the top level.
+        const forwardsIncomplete = (exception, messageType) => node.outputFormat === 'object' && isTopLevelMiss(messageType, exception);
+        const missingError = (exception) => node.outputFormat === 'object' ? nestedMissError(exception) : new Error(`Required field is missing: ${exception.message}`);
+
         const { setStatus, completeWithError, completeWithoutError, resolveMessageType } = createNodeHelpers(node);
+
+        // decode() errors have no cause. An error with a cause comes from the output format.
+        function completeWithDecodeError (msg, done, exception) {
+            if (exception.cause) {
+                completeWithError(msg, done, exception, 'Output format failed');
+                return;
+            }
+            completeWithError(msg, done, new Error(`Wire format is invalid: ${exception.message}`), 'Wire format invalid');
+        }
 
         node.on('input', function (msg, send, done) {
             const messageType = resolveMessageType(msg, done);
@@ -140,21 +165,21 @@ module.exports = function (RED) {
                         const start = reader.pos;
                         reader.skip(length);
                         const message = messageType.decode(reader.buf.subarray(start, reader.pos));
-                        decodedMessages.push(decodeToObject(messageType, message, node.decodeOptions, node.bytesType));
+                        decodedMessages.push(decodeToObject(messageType, message, node));
                     }
                     catch (exception) {
                         if (exception instanceof protobufjs.util.ProtocolError) {
-                            if (!isTopLevelMiss(messageType, exception)) {
-                                completeWithError(msg, done, nestedMissError(exception), 'Required field missing');
+                            if (!forwardsIncomplete(exception, messageType)) {
+                                completeWithError(msg, done, missingError(exception), 'Required field missing');
                                 return;
                             }
                             node.warn('Received message contains empty fields. Incomplete message will be forwarded.');
                             setStatus({fill: 'yellow', shape: 'dot', text: 'Message incomplete'});
                             incomplete = true;
-                            decodedMessages.push(decodeToObject(messageType, exception.instance, node.decodeOptions, node.bytesType));
+                            decodedMessages.push(decodeToObject(messageType, exception.instance, node));
                             continue;
                         }
-                        completeWithError(msg, done, new Error(`Wire format is invalid: ${exception.message}`), 'Wire format invalid');
+                        completeWithDecodeError(msg, done, exception);
                         return;
                     }
                 }
@@ -184,22 +209,22 @@ module.exports = function (RED) {
 
             try {
                 const message = messageType.decode(msg.payload);
-                msg.payload = decodeToObject(messageType, message, node.decodeOptions, node.bytesType);
+                msg.payload = decodeToObject(messageType, message, node);
             }
             catch (exception) {
                 if (exception instanceof protobufjs.util.ProtocolError) {
-                    if (!isTopLevelMiss(messageType, exception)) {
-                        completeWithError(msg, done, nestedMissError(exception), 'Required field missing');
+                    if (!forwardsIncomplete(exception, messageType)) {
+                        completeWithError(msg, done, missingError(exception), 'Required field missing');
                         return;
                     }
                     node.warn('Received message contains empty fields. Incomplete message will be forwarded.');
                     setStatus({fill: 'yellow', shape: 'dot', text: 'Message incomplete'});
-                    msg.payload = decodeToObject(messageType, exception.instance, node.decodeOptions, node.bytesType);
+                    msg.payload = decodeToObject(messageType, exception.instance, node);
                     send(msg);
                     completeWithoutError(done);
                     return;
                 }
-                completeWithError(msg, done, new Error(`Wire format is invalid: ${exception.message}`), 'Wire format invalid');
+                completeWithDecodeError(msg, done, exception);
                 return;
             }
 

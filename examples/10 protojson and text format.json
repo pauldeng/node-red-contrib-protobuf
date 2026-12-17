@@ -1,0 +1,71 @@
+[
+    {
+        "id": "formats-comment",
+        "type": "comment",
+        "name": "ProtoJSON in, Text Format out",
+        "info": "The encode node reads a ProtoJSON payload. The decode node writes the message as Text Format, a readable string.\n\nProtoJSON is the standard JSON form of a message. The payload may be an object or a string of JSON text. Write a 64-bit integer above 2^53 as a string, such as `\"9007199254740993\"`.\n\nTo try other formats:\n\n- In the encode node, set **Input conversion** to **Text Format**. The payload must then be a string.\n- In the decode node, set **Output format** to **ProtoJSON** to get an object, or to **JavaScript object** for the default output.\n\nAn unknown field or a bad value makes the payload invalid. The encode node then warns and sends nothing. A missing required field gives an error in the decode node.\n\nThe protobuf-file config node points at:\n\n    node_modules/@pauldeng/node-red-contrib-protobuf/examples/protos/proto3.proto\n\nThis relative path works when Node-RED runs from your user directory (for example `~/.node-red`). If the proto file fails to load, open the protobuf-file config node and enter the absolute path on your machine.",
+        "x": 250,
+        "y": 60,
+        "wires": []
+    },
+    {
+        "id": "formats-inject",
+        "type": "inject",
+        "name": "send a ProtoJSON payload",
+        "props": [
+            { "p": "payload", "v": "{\"timestamp\":1533295590569,\"foo\":1.5,\"bar\":true,\"test\":\"hello\",\"noMoreSnakeCase\":true}", "vt": "json" },
+            { "p": "topic", "v": "", "vt": "str" }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "x": 230,
+        "y": 140,
+        "wires": [["formats-encode"]]
+    },
+    {
+        "id": "formats-encode",
+        "type": "encode",
+        "name": "",
+        "protofile": "formats-protofile",
+        "protoType": "TestType",
+        "inputConversion": "protojson",
+        "x": 460,
+        "y": 140,
+        "wires": [["formats-decode"]]
+    },
+    {
+        "id": "formats-decode",
+        "type": "decode",
+        "name": "",
+        "protofile": "formats-protofile",
+        "protoType": "TestType",
+        "outputFormat": "textformat",
+        "x": 650,
+        "y": 140,
+        "wires": [["formats-debug"]]
+    },
+    {
+        "id": "formats-debug",
+        "type": "debug",
+        "name": "Text Format",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "x": 850,
+        "y": 140,
+        "wires": []
+    },
+    {
+        "id": "formats-protofile",
+        "type": "protobuf-file",
+        "protopath": "node_modules/@pauldeng/node-red-contrib-protobuf/examples/protos/proto3.proto",
+        "watchFile": false,
+        "keepCase": false
+    }
+]

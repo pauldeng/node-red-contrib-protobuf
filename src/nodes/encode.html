@@ -48,6 +48,12 @@
                     input.val(option[1]);
                 }
             });
+            var conversion = $("#node-input-inputConversion");
+            var toggleBytesRow = function() {
+                $("#node-input-inputBytesType-row").toggle(conversion.val() === "strict" || conversion.val() === "fromObject");
+            };
+            conversion.on("change", toggleBytesRow);
+            toggleBytesRow();
         }
     });
 </script>
@@ -80,9 +86,11 @@
         <select id="node-input-inputConversion" style="width: 260px;">
             <option value="strict">Strict</option>
             <option value="fromObject">Convert plain object</option>
+            <option value="protojson">ProtoJSON (object or JSON text)</option>
+            <option value="textformat">Text Format (string)</option>
         </select>
     </div>
-    <div class="form-row" style="display: flex; align-items: center;">
+    <div class="form-row" id="node-input-inputBytesType-row" style="display: flex; align-items: center;">
         <label for="node-input-inputBytesType" style="width: 140px; flex: 0 0 140px; white-space: nowrap;"><i class="fa fa-file-o"></i> Bytes</label>
         <select id="node-input-inputBytesType" style="width: 260px;">
             <option value="String">String (base64)</option>
@@ -119,11 +127,13 @@ Encodes a JavaScript object into a protobuf binary buffer.
 
 ### Input options
 
-: Input conversion (string) : **Strict** verifies the payload as supplied. **Convert plain object** uses protobuf.js fromObject before encoding, accepting JSON-friendly values such as enum names, base64 bytes strings, and string 64-bit integers.
-: Bytes (string) : **String (base64)** and **String (base64url)** both accept base64 and base64url strings for `bytes` fields, with or without padding. **Strict** input ignores ASCII whitespace, and a string that is not base64 is an invalid payload. The name of the field is in the message.
+: Input conversion (string) : **Strict** verifies the payload as supplied. **Convert plain object** uses protobuf.js fromObject before encoding, accepting JSON-friendly values such as enum names, base64 bytes strings, and string 64-bit integers. **ProtoJSON** reads a payload that follows the ProtoJSON specification: an object or a string of JSON text. **Text Format** reads a string in the protobuf text format.
+: Bytes (string) : Applies to **Strict** and **Convert plain object**. **String (base64)** and **String (base64url)** both accept base64 and base64url strings for `bytes` fields, with or without padding. **Strict** input ignores ASCII whitespace, and a string that is not base64 is an invalid payload. The name of the field is in the message.
 : Invalid payload (string) : **Warn and drop** logs a warning and sends nothing. **Raise error** reports an error so Node-RED Catch nodes can handle invalid payloads.
 
 ### Details
+
+With **ProtoJSON** or **Text Format**, an unknown field, a bad base64 string, and a missing required field are invalid payloads. In ProtoJSON, write a 64-bit integer above 2^53 as a string, such as `"9007199254740993"`. Without quotation marks, it loses its low digits, also in JSON text. In Text Format, write the integer without quotation marks. Neither format finds a missing required field inside a `google.protobuf.Any` value. With **Delimited** enabled, give an array of payloads.
 
 The node verifies `msg.payload` against the selected protobuf message type and encodes it with protobuf.js.
 

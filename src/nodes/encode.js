@@ -1,4 +1,6 @@
 const protobufjs = require('protobufjs');
+const protojson = require('protobufjs/ext/protojson');
+const textformat = require('protobufjs/ext/textformat');
 const { canContainBytes, canContainRequired, createNodeHelpers } = require('../lib/message-type');
 
 // Strict encode accepts a bytes string without padding, in both alphabets, with ASCII whitespace
@@ -6,6 +8,25 @@ const { canContainBytes, canContainRequired, createNodeHelpers } = require('../l
 function isBase64 (text) {
     const clean = text.replace(/[\t\n\f\r ]/g, '');
     return /^([A-Za-z0-9+/_-]+={0,2})?$/.test(clean) && clean.replace(/=+$/, '').length % 4 !== 1;
+}
+
+// protobuf.js stops at the base64 padding. If more text follows, the rest of the output buffer is
+// uninitialized memory. Reject such text, only while this node converts a payload.
+function withStrictBase64 (convert) {
+    const { base64 } = protobufjs.util;
+    const { decode } = base64;
+    base64.decode = (text, buffer, offset) => {
+        if (/=[^=]/.test(text)) {
+            throw new Error('invalid encoding');
+        }
+        return decode(text, buffer, offset);
+    };
+    try {
+        return convert();
+    }
+    finally {
+        base64.decode = decode;
+    }
 }
 
 // The path of the first bytes string in the payload that is not base64, or undefined.
@@ -50,7 +71,7 @@ module.exports = function (RED) {
         this.protofile = RED.nodes.getNode(config.protofile);
         this.protoType = config.protoType;
         this.delimited = config.delimited === true;
-        this.inputConversion = config.inputConversion === 'fromObject' ? 'fromObject' : 'strict';
+        this.inputConversion = ['fromObject', 'protojson', 'textformat'].includes(config.inputConversion) ? config.inputConversion : 'strict';
         this.inputBytesType = config.inputBytesType === 'Base64Url' ? 'Base64Url' : 'String';
         this.validationFailure = config.validationFailure === 'error' ? 'error' : 'warn';
         const node = this;
@@ -74,13 +95,27 @@ module.exports = function (RED) {
             completeWithoutError(done);
         }
 
+        function convertPayload (messageType, payload) {
+            if (node.inputConversion === 'textformat') {
+                if (typeof payload !== 'string') {
+                    throw new TypeError('string expected');
+                }
+                return textformat.fromText(messageType, payload);
+            }
+            if (node.inputConversion === 'protojson') {
+                return typeof payload === 'string' ? protojson.fromJsonString(messageType, payload) : protojson.fromJson(messageType, payload);
+            }
+            return messageType.fromObject(payload);
+        }
+
         function preparePayload (messageType, payload, index) {
             const messageText = invalidPayloadMessage(index);
             try {
-                if (node.inputConversion === 'fromObject') {
-                    const message = messageType.fromObject(payload);
+                if (node.inputConversion !== 'strict') {
+                    const message = withStrictBase64(() => convertPayload(messageType, payload));
                     // verify() reads default values, so a missing required field passes on the
-                    // message itself. toObject() copies only the fields that are set.
+                    // message itself, and protojson does not check it. toObject() copies only the
+                    // fields that are set.
                     const reason = messageType.verify(canContainRequired(messageType) ? messageType.toObject(message) : message);
                     if (reason) {
                         return { error: new Error(`${messageText} ${reason}`) };

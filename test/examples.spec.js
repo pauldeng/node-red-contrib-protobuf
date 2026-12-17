@@ -22,7 +22,8 @@ const examples = {
     '06 edition 2024 round trip.json': { proto: 'edition2024.proto', protoType: 'Edition2024Type', kind: 'roundtrip' },
     '07 delimited stream.json': { proto: 'proto3.proto', protoType: 'TestType', kind: 'delimited' },
     '08 chained protos.json': { proto: 'sensor.proto', protoType: 'SensorReport', kind: 'roundtrip', imports: ['common.proto', 'location.proto'] },
-    '09 edition 2026 round trip.json': { proto: 'edition2026.proto', protoType: 'examples.edition2026.Edition2026Type', kind: 'delimited' }
+    '09 edition 2026 round trip.json': { proto: 'edition2026.proto', protoType: 'examples.edition2026.Edition2026Type', kind: 'delimited' },
+    '10 protojson and text format.json': { proto: 'proto3.proto', protoType: 'TestType', kind: 'formats' }
 };
 
 const allowedNodeTypes = ['comment', 'inject', 'function', 'debug', 'encode', 'decode', 'protobuf-file'];
@@ -149,6 +150,27 @@ describe('packaged example flows', function () {
                             if (received.length < payload.length) return;
                             try {
                                 assert.deepStrictEqual(received, payload);
+                                done();
+                            }
+                            catch (error) {
+                                done(error);
+                            }
+                        });
+                        helper.getNode(encodeId).receive({ payload: payload });
+                    });
+                });
+            }
+
+            if (expected.kind === 'formats') {
+                it('should turn its ProtoJSON payload into Text Format', function (done) {
+                    const nodes = readExample(fileName);
+                    const payload = getInjectPayload(nodes);
+                    const encodeId = nodes.find(node => node.type === 'encode').id;
+                    const helperId = nodes.find(node => node.type === 'debug').id;
+                    helper.load([encode, decode, protofile], buildRuntimeFlow(nodes), function () {
+                        helper.getNode(helperId).on('input', function (msg) {
+                            try {
+                                assert.strictEqual(msg.payload, 'timestamp: 1533295590569\nfoo: 1.5\nbar: true\ntest: "hello"\nno_more_snake_case: true');
                                 done();
                             }
                             catch (error) {
