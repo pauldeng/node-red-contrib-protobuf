@@ -10,7 +10,7 @@
                 value: "",
                 type: "protobuf-file",
                 required: true,
-                label: "Proto file"
+                label: "Schema"
             },
             protoType: {
                 value: "",
@@ -32,7 +32,7 @@
         inputs: 1,
         outputs: 1,
         icon: "font-awesome/fa-compress",
-        inputLabels: "object",
+        inputLabels: "message",
         outputLabels: "protobuf buffer",
         label: function () {
             return this.name || "encode";
@@ -96,7 +96,7 @@
             <input type="text" id="node-input-name" placeholder="Optional">
         </div>
         <div class="form-row">
-            <label for="node-input-protofile">Proto file</label>
+            <label for="node-input-protofile">Schema</label>
             <input type="text" id="node-input-protofile">
         </div>
         <div class="form-row">
@@ -104,7 +104,7 @@
             <input type="text" id="node-input-protoType" list="node-input-protoType-list" autocomplete="off" placeholder="package.Message">
             <datalist id="node-input-protoType-list"></datalist>
         </div>
-        <div class="protobuf-hint">msg.protobufType overrides this field.</div>
+        <div class="protobuf-hint">Required, unless msg.protobufType supplies the type.</div>
         <div class="form-row">
             <label for="node-input-inputConversion">Input</label>
             <select id="node-input-inputConversion">
@@ -133,7 +133,7 @@ Encodes a JavaScript object into a protobuf binary buffer.
 
 ### Inputs
 
-: payload (object | array | string) : The message. Text Format needs a string. ProtoJSON takes an object or JSON text. With **Delimited**, an array of messages is also valid.
+: payload (object | array | string) : The message. Text Format needs a string. ProtoJSON takes a JSON value or JSON text. With **Delimited**, an array of messages is also valid.
 : protobufType (string) : The message type name. It replaces the **Type** field.
 
 ### Outputs
@@ -143,7 +143,7 @@ Encodes a JavaScript object into a protobuf binary buffer.
 
 ### Options
 
-- **Proto file**: The schema node. The **Type** list shows the message types of this schema. You can also type a name that is not in the list.
+- **Schema**: The schema node. The **Type** list shows the message types of this schema. You can also type a name that is not in the list.
 - **Type**: The full name of the message, with its package, for example `examples.Sensor`. The node needs a name from this field or from `msg.protobufType`.
 
 ### Delimited
@@ -153,6 +153,8 @@ The node writes the byte length before each message. Use it for streams and file
 ```json
 [ { "test": "first" }, { "test": "second" } ]
 ```
+
+With **Delimited**, the outer array is always the list of messages. If **Type** is `google.protobuf.ListValue` or `google.protobuf.Value`, send `[ [1, 2] ]` for one message that holds the list `[1, 2]`.
 
 Guide: [Streaming multiple messages](https://protobuf.dev/programming-guides/techniques/#streaming).
 
@@ -164,6 +166,8 @@ The setting decides how the node reads `msg.payload`.
 - **Convert plain object**: protobuf.js converts the object first. Enum names and strings for 64-bit numbers then become valid. Base64 text is also valid. `{ "color": "GREEN", "big": "9007199254740993", "data": "Af8=" }` is valid for a schema with the enum `color`, the int64 `big`, and the bytes `data`.
 - **ProtoJSON**: The payload follows the ProtoJSON rules. Write a 64-bit number above 2^53 as a string, such as `"9007199254740993"`, also in JSON text. Without quotation marks it loses its low digits. Guide: [ProtoJSON format](https://protobuf.dev/programming-guides/json/).
 - **Text Format**: The payload is a string, for example `bar: true`. Write a 64-bit number without quotation marks. Write a bytes value as a quoted byte string, such as `data: "\001\377"`. It is not base64. Guide: [Text Format specification](https://protobuf.dev/reference/protobuf/textformat-spec/).
+
+For ProtoJSON, a string payload is JSON text. The exceptions are the Google types that ProtoJSON writes as a string: `Timestamp`, `Duration`, `FieldMask`, `Value`, `StringValue`, `BytesValue`, `Int64Value`, `UInt64Value`, `FloatValue`, and `DoubleValue`. If **Type** is one of these, the string is the value itself. Thus this node accepts the ProtoJSON output of the decode node. To send JSON text for one of these types, put a JSON node before this node.
 
 With ProtoJSON, an unknown field, bad base64, or a missing required field is an invalid payload. With Text Format, an unknown field or a missing required field is invalid. The node does not find a missing required field inside a `google.protobuf.Any` value. With **Convert plain object**, bad base64 and a missing required field are invalid. Guide for **Convert plain object**: [protobuf.js Type.fromObject](https://protobufjs.github.io/protobuf.js/Type.html).
 

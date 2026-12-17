@@ -154,6 +154,52 @@ for (const second of ['message M { string second = 1; }', 'import "absent.proto"
   }
 });
 
+// The file changes once, after the first read and before anything else happens. The node would keep the
+// old schema if it started to watch only after that read. The path has spaces, which the node ignores.
+for (const changed of ["schema.proto", "import.proto"]) test(`a change of ${changed} during the first load is not lost`, async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pb-watch-first-"));
+  const file = path.join(dir, "schema.proto");
+  fs.writeFileSync(file, 'syntax = "proto3"; import "import.proto"; message M { Old field = 1; }');
+  fs.writeFileSync(path.join(dir, "import.proto"), 'syntax = "proto3"; message Old {} message Kept {}');
+  const read = fs.readFileSync;
+  let changedOnce = false;
+  t.mock.method(fs, "readFileSync", (name, ...args) => {
+    const text = read(name, ...args);
+    if (!changedOnce && path.basename(String(name)) === changed) {
+      changedOnce = true;
+      fs.writeFileSync(name, String(text).replace("message M {", "message New {} message M {").replace("message Kept", "message New {} message Kept"));
+    }
+    return text;
+  });
+  let Node;
+  let close;
+  const events = new EventEmitter();
+  const errors = [];
+  registerProtofile({
+    nodes: {
+      createNode(node) {
+        node.on = (_event, listener) => (close = listener);
+        node.log = () => events.emit("reload");
+        node.error = (text) => errors.push(text);
+      },
+      registerType: (_type, constructor) => (Node = constructor),
+    },
+    httpAdmin: { post() {} },
+    auth: { needsPermission: () => () => {} },
+    library: { register() {} },
+  });
+  const node = new Node({ protopath: ` ${file} ` });
+  try {
+    // A new import makes the first load run twice, so that the node can have the change already.
+    if (!node.protoTypes.nested.New) await once(events, "reload", { signal: AbortSignal.timeout(5_000) });
+    assert.ok(node.protoTypes.nested.New);
+    assert.deepEqual(errors, []);
+  } finally {
+    close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("the main entry registers the three node types", () => {
   const types = [];
   registerAll({

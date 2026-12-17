@@ -10,7 +10,8 @@ function splitProtopath (protopath) {
     if (Array.isArray(protopath)) {
         return protopath;
     }
-    return protopath.includes(',') ? protopath.split(',').map((part) => part.trim()) : protopath;
+    const paths = protopath.split(',').map((part) => part.trim());
+    return paths.length > 1 ? paths : paths[0];
 }
 
 // A binary FileDescriptorSet (made by protoc --descriptor_set_out) is chosen by its extension.
@@ -157,7 +158,9 @@ module.exports = function (RED) {
             return;
         }
         try {
-            const root = loadProtoTypes({ ...body, protopath: (body.protopath || '').trim() });
+            const root = loadProtoTypes(body);
+            // protobuf.js checks the field types of a file, but not of inline text.
+            root.resolveAll();
             res.json({ ok: true, types: collectTypeNames(root) });
         }
         catch (error) {
@@ -197,16 +200,16 @@ module.exports = function (RED) {
             (protoFileNode.protoFileWatchers || []).forEach((watcher) => watcher.close());
             protoFileNode.protoFileWatchers = [];
         };
-        const reloadFromDisk = function () {
+        const loadFromDisk = function (isReload) {
             let before;
             let error;
             do {
-                // Watch before the load, so that a change during the load starts another reload.
+                // Watch before the load, so that a change during the load starts a reload.
                 // If the load finds other imports, watch those and load again.
                 before = watchedFiles.join();
                 protoFileNode.watchProtopath();
                 // A configured file can be absent for a moment during a save: wait for it.
-                if (![].concat(protoFileNode.protopath).every((configured) => fs.existsSync(configured))) {
+                if (isReload && ![].concat(protoFileNode.protopath).every((configured) => fs.existsSync(configured))) {
                     return;
                 }
                 // An absent import is tried: the load works if the import is no longer needed.
@@ -215,7 +218,7 @@ module.exports = function (RED) {
             if (error) {
                 reportError(error);
             }
-            else {
+            else if (isReload) {
                 protoFileNode.log('Protobuf file changed on disk. Reloaded.');
             }
         };
@@ -232,7 +235,7 @@ module.exports = function (RED) {
                         // Editors and fs.watch can fire several events per save,
                         // so changes are batched into a single reload of all files.
                         clearTimeout(reloadTimer);
-                        reloadTimer = setTimeout(reloadFromDisk, 50);
+                        reloadTimer = setTimeout(loadFromDisk, 50, true);
                     });
                     watcher.on('error', (error) => {
                         protoFileNode.error(`Error watching ${watchedFile} on disk: ` + error);
@@ -250,14 +253,16 @@ module.exports = function (RED) {
             clearTimeout(reloadTimer);
             protoFileNode.closeWatchers();
         });
-        const firstError = load();
-        if (firstError) {
-            reportError(firstError);
-        }
-        // Inline definitions have no file to watch. A failed first load still
-        // watches the files it tried.
+        // Inline definitions have no file to watch.
         if (protoFileNode.sourceType !== 'inline' && protoFileNode.watchFile) {
-            protoFileNode.watchProtopath();
+            watchedFiles = filesToWatch({ files: [].concat(protoFileNode.protopath) });
+            loadFromDisk(false);
+        }
+        else {
+            const error = load();
+            if (error) {
+                reportError(error);
+            }
         }
     }
     RED.nodes.registerType('protobuf-file', ProtoFileNode);

@@ -20,6 +20,34 @@ const protoPath = path.join(dir, "m.proto");
 fs.writeFileSync(protoPath, PROTO);
 
 // The expected bytes come from protobuf.js directly, not from the nodes.
+// A Google type can also be the type of the whole message. The bytes are from protoc 37.
+const googlePath = path.join(dir, "google.proto");
+const GOOGLE_FILES = ["duration", "empty", "field_mask", "struct", "timestamp", "wrappers"];
+fs.writeFileSync(googlePath, 'syntax = "proto3";\n' + GOOGLE_FILES.map((name) => `import "google/protobuf/${name}.proto";\n`).join(""));
+const GOOGLE_BYTES = {
+  "Value-true": "1a0474727565",
+  "Value-123": "1a03313233",
+  "Value-null-text": "1a046e756c6c",
+  "Value-hello": "1a0568656c6c6f",
+  "Value-null": "0800",
+  "Value-list": "32160a0911000000000000f03f0a09110000000000000040",
+  ListValue: "0a0911000000000000f03f0a09110000000000000040",
+  Struct: "0a080a016112031a0131",
+  Timestamp: "0880e2cfaa06",
+  Duration: "08031080cab5ee01",
+  FieldMask: "0a07666f6f5f6261720a0362617a",
+  StringValue: "0a0474727565",
+  BytesValue: "0a020102",
+  Int64Value: "088180808080808010",
+  UInt64Value: "08ffffffffffffffffff01",
+  DoubleValue: "09000000000000f87f",
+  FloatValue: "0d000080ff",
+  Int32Value: "0805",
+  UInt32Value: "0805",
+  BoolValue: "0801",
+  Empty: "",
+};
+
 const M = new protobuf.Root().loadSync(protoPath).lookupType("M");
 const hex = (buffer) => Buffer.from(buffer).toString("hex");
 const encoded = (object) => M.encode(M.fromObject(object)).finish();
@@ -145,5 +173,25 @@ for (const outputFormat of ["protojson", "textformat"]) {
 // The object format keeps its own text. M can contain itself, so the miss counts as nested.
 add({ id: "missing-top-object", node: "decode", payload: bin(NO_NAME), caught: ["Error: Required field is missing in a nested or recursive message: missing required 'n'"], status: FAILED });
 
-defineTable("ProtoJSON and Text Format", { configs: [{ id: "pf", type: "protobuf-file", protopath: protoPath, watchFile: false }], cases, pf: () => "pf" });
+// The ProtoJSON of a Google type can be a string, and that string is the value and not JSON text.
+const google = (name) => ({ pf: "google", type: `google.protobuf.${name.split("-")[0]}` });
+const ROUND_TRIP = { outputFormat: "protojson", inputConversion: "protojson" };
+for (const [name, bytes] of Object.entries(GOOGLE_BYTES)) {
+  add({ id: `google-${name}`, node: "decode>encode", ...google(name), config: ROUND_TRIP, payload: bin(bytes), out: [bytes], status: OK });
+}
+// A delimited array is always the list of messages. A message that is a list needs its own array.
+const LIST = GOOGLE_BYTES.ListValue;
+const VALUE_LIST = GOOGLE_BYTES["Value-list"];
+const delimited = { inputConversion: "protojson", delimited: true };
+add({ id: "google-delimited-one-list", node: "encode", ...google("ListValue"), config: delimited, payload: json([[1, 2]]), out: ["16" + LIST], status: OK });
+add({ id: "google-delimited-two-value-lists", node: "encode", ...google("Value"), config: delimited, payload: json([[1, 2], [1, 2]]), out: [("18" + VALUE_LIST).repeat(2)], status: OK });
+
+defineTable("ProtoJSON and Text Format", {
+  configs: [
+    { id: "pf", type: "protobuf-file", protopath: protoPath, watchFile: false },
+    { id: "google", type: "protobuf-file", protopath: googlePath, watchFile: false },
+  ],
+  cases,
+  pf: (c) => c.pf ?? "pf",
+});
 after(() => fs.rmSync(dir, { recursive: true, force: true }));

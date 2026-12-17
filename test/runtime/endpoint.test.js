@@ -11,9 +11,11 @@ const root = path.resolve(__dirname, "..", "..");
 const asset = (name) => path.join(root, "test", "assets", name);
 const cases = [
   ["a single file", { protopath: asset("test.proto") }, { ok: true, types: ["TestType"] }],
+  ["a path with a space before and after it", { protopath: ` ${asset("test.proto")} ` }, { ok: true, types: ["TestType"] }],
   ["several files, with spaces around the comma", { protopath: `${asset("test.proto")} , ${asset("issue3.proto")}` }, { ok: true, types: ["TestType", "Viessmann"] }],
   ["a chained schema with imports", { protopath: path.join(root, "examples", "protos", "sensor.proto") }, { ok: true, types: ["Header", "Location", "SensorReport"] }],
   ["inline content", { sourceType: "inline", protocontent: 'syntax = "proto3"; message Bar { bool b = 1; }' }, { ok: true, types: ["Bar"] }],
+  ["inline content with a field type that does not exist", { sourceType: "inline", protocontent: 'syntax = "proto3"; message Bar { Missing m = 1; }' }, { ok: false, error: /no such Type or Enum 'Missing'/ }],
   ["a missing file", { protopath: asset("does-not-exist.proto") }, { ok: false, error: /^Proto file could not be loaded\./ }],
   ["a directory: no listing, only a load error", { protopath: asset("") }, { ok: false, error: /^Proto file could not be loaded\.(?!.*options\.proto)/s }],
   ["empty inline content", { sourceType: "inline", protocontent: "" }, { ok: false, error: /^Proto file could not be loaded\. No inline/ }],

@@ -35,6 +35,8 @@ The package has three Node-RED node types and one shared module.
 
 Watch file is on by default. The node watches the directory of each real file that a load used or tried. Bundled Google types, such as `google/protobuf/timestamp.proto`, are not files and are not watched.
 
+At deploy, the node also watches the configured files before it reads them. A change during the deploy then starts a reload.
+
 1. A watch event starts a timer of 50 ms, so that many events make one reload.
 2. The reload first watches the files that it knows. A change during the load then starts another reload.
 3. The reload waits if a configured file is absent. It tries an absent import, because the load can work if the import is no longer used.

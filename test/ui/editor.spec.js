@@ -211,10 +211,29 @@ test('decode dialog: object options by keyboard, count in the title, open when n
             await page.keyboard.press('ArrowDown');
             await expect(title).toHaveText('Object options (1 changed)', { timeout: 1000 });
         }).toPass();
+        // Defaults includes the empty arrays and objects, so these two cannot change while it is on.
+        const included = page.locator('#node-input-decodeArrays, #node-input-decodeObjects');
+        await page.locator('#node-input-decodeArrays').check();
+        await page.locator('#node-input-decodeDefaults').check();
+        for (const box of await included.all()) {
+            await expect(box).toBeDisabled();
+        }
         await page.locator('#node-input-outputFormat').selectOption('textformat');
         await expect(page.locator('#node-input-details')).toBeHidden();
         await save(page);
-        expect(await page.evaluate(() => globalThis.RED.nodes.node('plain').enumsType)).toBe('Number');
+        const saved = await page.evaluate(() => {
+            const { enumsType, decodeDefaults, decodeArrays, decodeObjects } = globalThis.RED.nodes.node('plain');
+            return { enumsType, decodeDefaults, decodeArrays, decodeObjects };
+        });
+        expect(saved).toEqual({ enumsType: 'Number', decodeDefaults: true, decodeArrays: true, decodeObjects: false });
+        await edit(page, 'plain');
+        await page.locator('#node-input-outputFormat').selectOption('object');
+        await expect(page.locator('#node-input-decodeArrays')).toBeDisabled();
+        await page.locator('#node-input-decodeDefaults').uncheck();
+        for (const box of await included.all()) {
+            await expect(box).toBeEnabled();
+        }
+        await page.locator('#node-dialog-cancel').click();
     }
     finally {
         await nr.stop();

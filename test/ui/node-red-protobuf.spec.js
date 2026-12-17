@@ -266,10 +266,10 @@ test('Node-RED editor dialogs expose modern protobuf configuration UI', async ({
         expect(definitions.decode.protofileRequired).toBe(true);
         expect(definitions.encode.protoTypeRequired).toBe(false);
         expect(definitions.decode.protoTypeRequired).toBe(false);
-        expect(definitions.encode.inputLabel).toBe('object');
+        expect(definitions.encode.inputLabel).toBe('message');
         expect(definitions.encode.outputLabel).toBe('protobuf buffer');
         expect(definitions.decode.inputLabel).toBe('protobuf buffer');
-        expect(definitions.decode.outputLabel).toBe('object');
+        expect(definitions.decode.outputLabel).toBe('message');
         expect(definitions.protofile.hasPrototypesDefault).toBe(false);
         expect(definitions.protofile.protopathRequiredInFileMode).toBe(false);
         expect(definitions.protofile.protopathOptionalInInlineMode).toBe(true);

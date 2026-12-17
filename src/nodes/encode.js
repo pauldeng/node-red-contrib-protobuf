@@ -29,6 +29,12 @@ function withStrictBase64 (convert) {
     }
 }
 
+// ProtoJSON writes each of these Google types as a string, so a string payload is the value itself.
+// For every other type, a string payload is JSON text.
+const STRING_VALUE_TYPES = new Set([
+    'BytesValue', 'DoubleValue', 'Duration', 'FieldMask', 'FloatValue', 'Int64Value', 'StringValue', 'Timestamp', 'UInt64Value', 'Value'
+].map((name) => `.google.protobuf.${name}`));
+
 // The path of the first bytes string in the payload that is not base64, or undefined.
 function findInvalidBytes (type, object) {
     if (!object || typeof object !== 'object') {
@@ -102,7 +108,8 @@ module.exports = function (RED) {
                 return textformat.fromText(messageType, payload);
             }
             if (node.inputConversion === 'protojson') {
-                return typeof payload === 'string' ? protojson.fromJsonString(messageType, payload) : protojson.fromJson(messageType, payload);
+                const isText = typeof payload === 'string' && !STRING_VALUE_TYPES.has(messageType.fullName);
+                return isText ? protojson.fromJsonString(messageType, payload) : protojson.fromJson(messageType, payload);
             }
             return messageType.fromObject(payload);
         }

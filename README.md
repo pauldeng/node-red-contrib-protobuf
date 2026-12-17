@@ -37,7 +37,7 @@ This flow encodes an object and decodes it again.
 
 1. Add an **inject**, an **encode**, a **decode**, and two **debug** nodes. Wire them: inject to encode, encode to decode, decode to debug. Wire encode also to the second debug node.
 2. Set the inject payload to the JSON value `{"deviceId":"a1","value":21.5,"active":false}`.
-3. Open **encode**. Next to **Proto file**, select the **+** button.
+3. Open **encode**. Next to **Schema**, select the **+** button.
 4. In the new node, set **Source** to **Inline definition**. Replace the text in the editor with this schema:
 
    ```proto
@@ -52,7 +52,7 @@ This flow encodes an object and decodes it again.
 
 5. Select **Validate**. The result line shows `1 message type`. Select **Add**.
 6. Set **Type** to `SensorReading`. Select **Done**.
-7. Open **decode**. Select the same **Proto file**. Set **Type** to `SensorReading`. Select **Done**.
+7. Open **decode**. Select the same **Schema**. Set **Type** to `SensorReading`. Select **Done**.
 8. Select **Deploy**. Select the button of the inject node.
 
 The debug sidebar shows the encoded bytes, `[ 10, 2, 97, 49, 17, 0, … ]`, and the decoded object `{ deviceId: "a1", value: 21.5, active: false }`.
@@ -113,10 +113,11 @@ The feature `(pb.enumvalue.json).string` changes the name of an enum value only 
 | Format | Encode input | Decode output |
 | --- | --- | --- |
 | JavaScript object | **Strict** or **Convert plain object** | **JavaScript object** (default) |
-| [ProtoJSON](https://protobuf.dev/programming-guides/json/) | An object or a JSON string | A JSON value, in most cases an object. 64-bit numbers and bytes are strings. |
+| [ProtoJSON](https://protobuf.dev/programming-guides/json/) | A JSON value or JSON text | A JSON value, in most cases an object. 64-bit numbers and bytes are strings. |
 | [Text Format](https://protobuf.dev/reference/protobuf/textformat-spec/) | A string | A string |
 
 - Write a 64-bit integer above 2^53 as a string in ProtoJSON. A number loses its low digits, also inside JSON text.
+- If **Type** is a Google type that ProtoJSON writes as a string, such as `google.protobuf.Timestamp`, a string payload is the value and not JSON text.
 - With ProtoJSON or Text Format, a missing required field is an error. The decode node then sends nothing.
 - The object options of decode (**Longs**, **Bytes**, and the others) apply only to **JavaScript object**.
 - Example `examples/10 protojson and text format.json` shows both formats.

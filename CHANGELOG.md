@@ -40,8 +40,10 @@ For flows that match one of these cases. Each case gave wrong data or a differen
 
 - Delimited decode lost all frames after a frame with a missing nested field, and reported **Processed**. A new install of 2.0.2 gets protobuf.js 8.8.1, so it had this fault. Each frame is now decoded from its own bytes.
 - **Watch file** did not work for a schema that imports a bundled Google type, such as `google/protobuf/timestamp.proto`.
-- A schema file or an import that was absent at deploy never loaded. It now loads when it appears, or when the import line is removed. A failed reload keeps the last good schema.
-- A schema change that came during a reload could be lost. This also happened in 2.0.2. The node now watches before it loads.
+- A schema file or an import that was absent at deploy never loaded. It now loads when it appears, if its folder was there at deploy, or when the import line is removed. A failed reload keeps the last good schema.
+- A schema change that came during a deploy or a reload could be lost. This also happened in 2.0.2. The node now watches before it loads.
+- **Validate** accepted a path with a space before or after it, but the deploy failed. Both now ignore the space.
+- **Validate** accepted an inline schema with a field type that does not exist. It now shows the error.
 - The **Validate** result now clears when you edit the schema. A late reply is ignored.
 
 ### Changed
@@ -49,6 +51,8 @@ For flows that match one of these cases. Each case gave wrong data or a differen
 - protobuf.js 8.8.1. It brings the security fixes of 8.8.0 and causes the changes above for Defaults, enum aliases, integer defaults, and malformed data.
 - The dialogs are simpler. Encode has 6 rows. Decode has 5 rows and one closed section, **Object options**, that shows how many options are not the default. **Validate** is next to the schema.
 - The list **Bytes** is removed from the encode dialog. Both of its values accept both base64 alphabets. The saved value `inputBytesType` stays in saved flows, and the node ignores it.
+- **Proto file** is now **Schema** in encode and decode, because the schema can also be inline. The saved field `protofile` does not change.
+- **Defaults** disables **Empty arrays** and **Empty objects** in the decode dialog, because it includes both.
 - The editor uses theme colors.
 - Publishing starts from an approved GitHub Release. Dependabot replaces Renovate. The test tools are `node:test`, `c8`, and a real Node-RED process. These changes do not affect users.
 
