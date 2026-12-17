@@ -1,99 +1,83 @@
 # Repository Guide for Agents and Engineers
 
-This is the canonical, AI-neutral working guide for this repository. Keep it short, factual, and updated when commands, source layout, or test behavior changes.
+This is the main guide for this repository. Keep it short. Change it when a command, a file, or a rule changes.
 
-## Project Snapshot
+## Project
 
-- Package: `@pauldeng/node-red-contrib-protobuf` (npm); historical fork of unscoped `node-red-contrib-protobuf` by w4tsn.
-- Runtime: CommonJS Node.js package for Node-RED.
-- Main entrypoint: `src/index.js`.
-- Node support: `>=20.19.0` from `package.json`.
-- Node-RED support: `>=4.1.0` from `package.json`.
+- Package: `@pauldeng/node-red-contrib-protobuf`. It is a fork of `node-red-contrib-protobuf` by w4tsn.
+- Code: CommonJS Node.js package for Node-RED. The entry point is `src/index.js`.
+- Versions: Node.js 24 and Node-RED 5 (see `engines` and `node-red.version` in `package.json`).
 - Runtime dependency: `protobufjs`.
+- User documentation: `README.md`. Release history: `CHANGELOG.md`.
 
-## Start Here
+## Start here
 
-- Architecture: `docs/architecture.md`
-- Node behavior and options: `docs/node-guide.md`
-- Test commands and coverage map: `docs/testing.md`
-- Change workflow: `docs/change-workflow.md`
-- File reference map: `docs/reference-map.md`
-- Troubleshooting: `docs/troubleshooting.md`
+- Design: [docs/architecture.md](docs/architecture.md)
+- Tests: [docs/testing.md](docs/testing.md)
+- How to change the code: [docs/change-workflow.md](docs/change-workflow.md)
+- Release: [docs/publishing.md](docs/publishing.md)
+- Problems: [docs/troubleshooting.md](docs/troubleshooting.md)
+- Where each file is: [docs/reference-map.md](docs/reference-map.md)
+
+Each fact has one home. Option help is in the editor help of `src/nodes/*.html`. Other documents link to it.
 
 ## Commands
 
-Run from the repository root.
+Run them from the repository root.
 
 ```bash
-npm install
-npm test
-npm run lint
-npm run coverage
-npm run test:ui
-npm run test:docker
+npm ci
+npm run test:ci     # the tier that CI runs
+npm run test:full   # the local tier: all tests, Docker, and the profile
+npm run lint        # ESLint and the documentation check
 ```
 
-Focused checks:
+[docs/testing.md](docs/testing.md) lists every command and focused runs.
 
-```bash
-npm test -- --grep "encode input options"
-npm test -- --grep "decode output options"
-npm run test:ui -- -g "Node-RED editor dialogs"
-```
+## Rules for a change
 
-`npm run test:docker` requires Docker or passwordless `sudo docker`. It runs `scripts/ensure-docker-ubuntu.sh` first, which checks Docker and on Ubuntu 22.04 / 24.04 / 26.04 will install Docker CE via apt when it is missing; on other systems the suite exits before Mocha starts and you need to install Docker yourself. The suite then runs a packaged integration test in a Node Docker image with no published ports.
+- Write the failing test first. Put it in the right file (see [docs/change-workflow.md](docs/change-workflow.md)).
+- Run `npm run test:ci` before you say that a change works. Run `npm run test:full` for a change to the editor, a package file, or a schema loader.
+- A change to a dialog needs a look at the real dialog. A screenshot is enough.
+- A change to the output of a node needs an entry in `test/assets/upgrade/changes.json` and in `CHANGELOG.md`.
+- Never lower a coverage gate. Never add an ignore comment to pass a gate.
+- Report each check that you skipped or that fails.
 
-## Verification Expectations
+## Code style
 
-- For runtime changes, add or update a focused Mocha test first, then run the focused test and `npm test`.
-- For editor UI changes, run `npm run test:ui` and inspect the rendered dialog or a screenshot.
-- For package, example, or real Node-RED integration changes, run `npm run test:docker`.
-- For all code changes, run `npm run lint` and `git diff --check`.
-- Run `npm run coverage` before claiming coverage is healthy.
-- Report any skipped or failing verification explicitly.
+- Use CommonJS (`require`, `module.exports`).
+- Keep changes small and like the code near them.
+- Use Node.js APIs and protobuf.js functions. Do not parse protobuf data by hand.
+- Call `done(error)` to report an error. Node-RED 5 always gives `done`.
+- Tests and scripts use `async` and `await`. ESLint rejects `new Promise`, `.then()`, timers, and fixed waits in `test/` and `scripts/`.
+- Use ASCII text, unless a file needs more.
+- Write a comment only for a reason that the code does not show.
 
-## Code Style
+## Protobuf rules that cause mistakes
 
-- Use CommonJS (`require`, `module.exports`); `package.json` sets `"type": "commonjs"`.
-- Keep edits small and consistent with nearby code.
-- Prefer standard Node.js APIs and protobuf.js helpers over ad hoc parsing.
-- Preserve Node-RED callback behavior: call `done(error)` when available, otherwise use node `error` or `warn` methods as existing code does.
-- Prefer `async`/`await` in new tests and scripts when asynchronous code is needed.
-- Use ASCII text unless a file already requires non-ASCII.
-- Add comments only where they explain non-obvious behavior.
+- `msg.protobufType` replaces the **Type** field.
+- Proto3 does not send a scalar that has its default value, unless the field is `optional`, or the schema is proto2 or an edition.
+- Decode `longsType: "BigInt"` is exact, but `JSON.stringify` fails on it.
+- Both base64 alphabets work for bytes strings. The saved field `inputBytesType` stays in flows for compatibility, and the code ignores it.
+- An inline schema cannot use `import`.
+- Decode and schema loading are synchronous. Do not add work that grows with the input without a reason.
 
-## Protobuf Gotchas
+## Files that stay local
 
-- `msg.protobufType` overrides the configured Type field on encode and decode nodes.
-- Proto3 scalar defaults (`false`, `0`, `""`) are not transmitted unless the schema tracks presence with `optional`, proto2, or Editions presence.
-- Decode `longsType: "BigInt"` is exact but not JSON-serializable. Prefer `String` when data flows to Debug, JSON, MQTT, HTTP, or other JSON serialization paths.
-- Encode `inputConversion: "fromObject"` uses protobuf.js conversion semantics for enum names, bytes strings, and 64-bit integer strings.
-- Base64url support is implemented by this package as normalization around protobuf.js base64 byte handling.
-- Inline proto definitions are self-contained; imports are resolved only in file-path mode.
+Do not commit these files, unless the user asks:
 
-## Generated and Local Files
-
-Do not commit generated or local artifacts unless explicitly requested:
-
-- `node_modules/`
-- `coverage/`
-- `.nyc_output/`
-- `test-results/`
-- `playwright-report/`
-- `blob-report/`
+- `node_modules/`, `coverage/`, `test-results/`, `playwright-report/`, `blob-report/`, `*.tgz`
 - `.codegraph/`
-- local planning files such as `GOAL.md` or `PLAN*.md`
+- local planning files
 
-## Git and Review Etiquette
+## Git
 
-- Do not commit unless the user asks for a commit.
-- Stage only files that belong to the requested change.
-- Keep unrelated dirty or untracked files untouched.
-- Write commit messages with a short subject and a body explaining runtime behavior, UI/docs impact, and tests when relevant.
-- For reviews, lead with bugs, risks, and missing tests before summaries.
+- Commit only when the user asks.
+- Stage only files that belong to the change. Leave other changes as they are.
+- Write a short subject. In the body, write the effect on the runtime, the editor, and the documents, and the tests that you ran.
+- Never push, tag, or publish without the explicit request of the owner.
+- In a review, list bugs, risks, and missing tests first.
 
-## Code Search
+## Code search
 
-- If `.codegraph/` is available and current, use CodeGraph tools for structural questions such as definitions, callers, callees, and impact.
-- Use `rg` for literal text searches.
-- Prefer the smallest relevant file or symbol over broad context loads.
+If `.codegraph/` exists and is current, use CodeGraph for definitions, callers, and impact. Use `rg` for literal text.

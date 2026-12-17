@@ -1,81 +1,88 @@
 # Architecture
 
-This package provides three Node-RED node types:
+The package has three Node-RED node types and one shared module.
 
-- `protobuf-file`: configuration node that loads protobuf schemas.
-- `encode`: runtime node that encodes JavaScript objects into protobuf buffers.
-- `decode`: runtime node that decodes protobuf buffers into JavaScript objects.
+| File | Task |
+| --- | --- |
+| `src/index.js` | Registers `protobuf-file`, `encode`, and `decode`, in this order. |
+| `src/nodes/protofile.js` | The `protobuf-file` config node. It loads and reloads schemas. |
+| `src/nodes/encode.js` | The `encode` node. |
+| `src/nodes/decode.js` | The `decode` node. |
+| `src/lib/message-type.js` | Code that encode and decode share: status, type lookup, type checks. |
+| `src/nodes/*.html` | The editor dialog and the help of each node. |
 
-`src/index.js` registers the nodes in this order: `protobuf-file`, `encode`, then `decode`.
+## Runtime flow
 
-## Runtime Flow
+1. A `protobuf-file` node loads a protobuf.js `Root`.
+2. A message arrives at `encode` or `decode`.
+3. The node takes the type name from `msg.protobufType`, or from its **Type** field. If both are empty, it reports "No protobuf type supplied!".
+4. The node looks up the type in the `Root` of its `protobuf-file` node.
+5. The node converts `msg.payload` and sends the message. It reports each error with `done(error)`.
 
-1. A flow configures a `protobuf-file` node.
-2. The config node loads a protobuf.js `Root` from either file paths or inline schema text.
-3. `encode` and `decode` receive messages and resolve the message type from `msg.protobufType` or their configured Type field.
-4. The runtime node looks up the message type in the loaded `Root`.
-5. The runtime node encodes or decodes `msg.payload` and sends the updated message.
+`createNodeHelpers` in `src/lib/message-type.js` keeps two items for each node:
 
-The encode and decode nodes cache the last resolved message type by proto root identity and type name. When the protofile node reloads a schema, it replaces the root and the cache naturally misses.
+- The last status. The node calls `node.status()` only when the status changes, because each call sends an event.
+- The last resolved type, with the `Root` that it came from. A reload creates a new `Root`, so the cache misses and the node looks the type up again.
 
-## Protofile Node
+## Schema loading
 
-`src/nodes/protofile.js` owns schema loading.
+- **File path**: `Root.loadSync` loads one or more paths, and the files that they import.
+- **Inline definition**: `protobufjs.parse` reads the text. An inline schema cannot use `import`.
+- **Descriptor file**: A path that ends in `.binpb`, `.desc`, or `.protoset` is one `FileDescriptorSet`. `loadDescriptor` renames fields so that they match the names that the `.proto` parser gives. It generates the code of each type at load, so that a bad field name fails at load (CVE-2026-144580). A descriptor must be the only path.
+- The admin route `POST /protobuf-file/types` runs the same loader. It needs the `flows.write` permission. It loads only the path or text that it receives. It does not list directories.
 
-- File mode loads one or more comma-separated paths with protobuf.js `Root.loadSync`.
-- Inline mode parses editor text with protobuf.js `parse`.
-- Inline definitions are self-contained; imports are only resolved in file mode.
-- File mode can watch configured paths with `fs.watch`.
-- File watch reloads are batched with a short timer.
-- The admin endpoint `POST /protobuf-file/types` validates a supplied path or inline definition and returns message type names.
-- The endpoint is gated by `flows.write` and does not enumerate directories.
+### Reload
 
-## Encode Node
+Watch file is on by default. The node watches the directory of each real file that a load used or tried. Bundled Google types, such as `google/protobuf/timestamp.proto`, are not files and are not watched.
 
-`src/nodes/encode.js` verifies or converts `msg.payload` and encodes it.
+1. A watch event starts a timer of 50 ms, so that many events make one reload.
+2. The reload first watches the files that it knows. A change during the load then starts another reload.
+3. The reload waits if a configured file is absent. It tries an absent import, because the load can work if the import is no longer used.
+4. If the load finds other imports, the reload watches them and loads again.
+5. If the load fails, the node reports the error and keeps the last good `Root`. The files that the failed load tried stay watched.
 
-- Strict input mode verifies the supplied object directly.
-- Convert plain object mode uses protobuf.js `fromObject`.
-- Base64url byte input is normalized to protobuf.js-compatible base64 before conversion.
-- Invalid payload handling is configurable as warn-and-drop or raise-error.
-- Delimited mode writes one length-prefixed protobuf message per payload object.
+## Encode
 
-## Decode Node
+`preparePayload` checks or converts each payload object. Then the node writes all messages to one buffer. If one payload is invalid, the node writes nothing.
 
-`src/nodes/decode.js` decodes buffers and converts protobuf.js messages to plain JavaScript objects.
+| **Input** | Method |
+| --- | --- |
+| Strict | `verify`, then a check for base64 in bytes strings, then `create`. |
+| Convert plain object | `fromObject`, then `verify` of the message. |
+| ProtoJSON | `protojson.fromJson`, or `fromJsonString` for a string. |
+| Text Format | `textformat.fromText`. The payload must be a string. |
 
-- Output conversion uses protobuf.js `toObject` options.
-- Base64url byte output is a package-level post-processing step over protobuf.js base64 string output.
-- Missing required proto2 fields can still produce a partial decoded object through protobuf.js `ProtocolError.instance`.
-- Delimited mode reads consecutive length-prefixed messages.
-- Delimited output can send one Node-RED message per decoded item or one message with an array payload.
+- `verify` reads default values. A message with a missing required field passes. If the type can contain a required field, the node verifies `toObject(message)` instead.
+- protobuf.js stops reading base64 at the padding. Text after the padding leaves uninitialized memory in the buffer. During a conversion, the node replaces `base64.decode` with a version that rejects this text. The replacement is safe only because the conversion is synchronous.
+- **Delimited**: each payload object becomes one length-prefixed message. An array payload gives many.
+- **Invalid payload**: **Warn and drop** writes a warning and sends nothing. **Raise error** calls `done(error)`.
 
-## Performance Invariants
+## Decode
 
-The encode and decode nodes share three optimizations that the per-message input handler must preserve. `test/runtime-optimizations.spec.js` pins each.
+- A plain message uses `messageType.decode`. A delimited buffer goes through `readFrames`. It reads the length with `reader.size()`, calls `reader.skip(length)`, and decodes the bytes of the frame alone. A frame that protobuf.js rejects then cannot move the reader. `skip` throws if the buffer ends inside a frame.
+- The output format is one of three. The object format uses `toObject` with the object options. ProtoJSON and Text Format use the `protojson` and `textformat` extensions of protobuf.js.
+- A missing required field raises a `ProtocolError`. protobuf.js does not say at which level the field is missing. The node sends the partial message only if these three conditions are true: the output format is the object, and the instance is of the requested type, and that type cannot contain itself. In all other cases the node reports an error and sends nothing. For a delimited buffer, one error stops the whole buffer.
+- The checks "can contain a required field", "can contain bytes", and "can contain itself" walk the type once. They keep the answer for each type (`createReachCheck`). A field that cannot be resolved counts as a match, so the node takes the careful path. Do not call `resolveAll()` at load: an inline schema with an unused unresolvable type must still load.
+- **Delimited output**: one message for each item, or one message with an array. The node removes the payload from a shallow copy of the message. It clones this copy for each item and sets the payload. Thus it never clones the input buffer.
 
-- Status dedup: `setStatus` skips updates whose `fill|shape|text` match the previous status. `node.status` emits a runtime event per call, so redundant updates have a real cost on busy flows.
-- Message-type cache: `lookupMessageType` memoizes the last resolved type, keyed on the proto root identity and the type name. A protofile reload replaces the root, which naturally misses the cache.
-- Bounded lookup-error warn: when type lookup fails, the warning lists available top-level type names (`Object.keys(root.nested)`); it does not stringify the full schema.
+## Editor
 
-Changes to the input handlers should preserve each invariant or update the regression spec deliberately.
+Each node has an `.html` file beside its `.js` file. The file has the defaults, the dialog, and the help. A help block uses `<script type="text/markdown" data-help-name="...">`, so Node-RED 5 shows GitHub-style alerts and tables.
 
-## Editor UI
+- The help of a node is the single source for its options. Do not copy it into other documents.
+- A saved flow must keep its field names, values, and defaults. A value that no list entry has shows the first entry.
+- **Type** has a `<datalist>` with the types of the selected schema. It uses the Validate route. A failed request is silent, because free text works.
+- **Validate** clears its result on each edit. A reply that arrives after an edit is ignored.
 
-Each node has an `.html` file beside its runtime `.js` file. These files define Node-RED editor defaults, form controls, and help text. Help blocks must declare `<script type="text/markdown" data-help-name="...">` so Node-RED 5 renders GitHub-style `[!WARNING]` and `[!TIP]` alerts and Markdown property tables.
-
-When adding a runtime option, update:
-
-- the runtime `.js` file,
-- the editor defaults,
-- the editor form control,
-- the help text,
-- README feature text when user-facing,
-- focused Mocha tests,
-- Playwright UI tests when editor controls change.
+When you add an option, change the `.js` file, the defaults, the control, the help, the tests, and `CHANGELOG.md`. Update the README only if the option is a user task.
 
 ## Examples
 
-`examples/*.json` flows are discovered by Node-RED when the package is installed. The filename (minus `.json`) becomes the entry under **Import > Examples > @pauldeng/node-red-contrib-protobuf** in the editor, so renaming a flow file changes the user-visible menu label.
+Node-RED lists `examples/*.json` under **Import > Examples > @pauldeng/node-red-contrib-protobuf**. The file name is the menu text, so a rename changes the menu. The flows read schemas from `examples/protos/` through the path `node_modules/@pauldeng/node-red-contrib-protobuf/examples/protos/...`. This path works when Node-RED runs in the user directory that holds `node_modules`.
 
-`examples/protos/*.proto` are the schemas these flows reference. Example flows resolve schema paths against the Node-RED runtime working directory; the shipped paths assume `~/.node-red/node_modules/@pauldeng/node-red-contrib-protobuf/`.
+## Cost model
+
+The profile (`npm run profile`) shows that the own code is 0 to 21 percent of the CPU time in a flow. Node-RED routing is about half. Do not optimize own code without a profile that shows a gain.
+
+- Decode memory grows much faster than the input for hostile data. See "Untrusted input" in the README.
+- A schema load and `POST /protobuf-file/types` block the event loop for the time of the load. A schema with 40 types took about 50 ms.

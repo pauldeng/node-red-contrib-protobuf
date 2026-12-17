@@ -24,7 +24,8 @@
     "test:pack": "node scripts/check-pack.js",
     "test:docker": "node scripts/run-docker-tests.js",
     "profile": "node scripts/profile.js",
-    "lint": "eslint .",
+    "lint": "eslint . && npm run check:docs",
+    "check:docs": "node scripts/check-docs.js",
     "lint-fix": "eslint . --fix",
     "update:protobufjs-fixtures": "node scripts/update-protobufjs-fixtures.js"
   },

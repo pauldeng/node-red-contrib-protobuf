@@ -1,27 +1,29 @@
 # Security Policy
 
-## Reporting a vulnerability
+## Report a vulnerability
 
-Please do **not** open a public GitHub issue for security vulnerabilities.
+Do not open a public issue for a security problem.
 
-Use GitHub's private vulnerability reporting:
+Use GitHub private vulnerability reporting:
 
 1. Open <https://github.com/pauldeng/node-red-contrib-protobuf/security/advisories/new>.
-2. Provide a description, the affected version(s), and reproduction steps.
+2. Give a description, the affected versions, and the steps to reproduce.
 
-If GitHub's flow is unavailable, email <paul.deng@gallagher.com> instead.
+If the GitHub form is not available, send an email to <paul.deng@gallagher.com>.
 
-You can expect an acknowledgement within seven days and a status update within thirty days.
+You get an answer within seven days and a status update within thirty days.
 
 ## Supported versions
 
 | Version | Status |
 | --- | --- |
-| `2.x` | Active. Security and bug fixes land on the latest minor. |
-| `1.x` and earlier | Not maintained by this fork. See the upstream [`node-red-contrib-protobuf`](https://www.npmjs.com/package/node-red-contrib-protobuf) (last published 2023-01-06). |
+| 3.x | Supported. Fixes go to the latest release. |
+| 2.x and older | Not supported. The unscoped `node-red-contrib-protobuf` has had no release since 2023-01-06. |
 
 ## Scope
 
-This policy covers the runtime behavior of the `encode`, `decode`, and `protobuf-file` nodes and the admin endpoint that backs the **Validate** button.
+This policy covers the `encode`, `decode`, and `protobuf-file` nodes and the admin route of the **Validate** button.
 
-Vulnerabilities in [`protobufjs`](https://github.com/protobufjs/protobuf.js) itself should be reported upstream.
+Report a fault in [protobuf.js](https://github.com/protobufjs/protobuf.js) to that project.
+
+Decode uses much memory for a hostile buffer. The README describes this and the size limit that you set before decode. See [Untrusted input](../README.md#untrusted-input).

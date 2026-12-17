@@ -1,71 +1,55 @@
 # Reference Map
 
-Use this map to find the smallest relevant file for a change.
+Use this map to find the smallest file for a change.
 
-## Package Entry Points
+## Package
 
-- `package.json`: package metadata, published file list, scripts, Node-RED node map.
-- `src/index.js`: registers all Node-RED node constructors.
-- `README.md`: public package usage, features, examples, and contribution notes.
-- `LICENSE`: BSD 3-Clause license.
+- `package.json`: metadata, packed file list (`files`), scripts, Node-RED node map, version limits.
+- `src/index.js`: registers the node constructors.
+- `README.md`: user guide. `CHANGELOG.md`: release history and upgrade actions. Both ship in the package.
+- `LICENSE`: BSD 3-Clause.
 
-## Runtime Source
+## Runtime
 
-- `src/nodes/protofile.js`: schema loading, inline parsing, file watching, type-list endpoint.
-- `src/nodes/encode.js`: encode runtime behavior.
-- `src/nodes/decode.js`: decode runtime behavior.
+- `src/nodes/protofile.js`: schema loading, descriptor files, reload, the Validate route.
+- `src/nodes/encode.js`: encode.
+- `src/nodes/decode.js`: decode.
+- `src/lib/message-type.js`: status, type lookup, and type checks that encode and decode share.
 
-## Editor Source
+## Editor
 
-- `src/nodes/protofile.html`: protobuf-file editor UI and help.
-- `src/nodes/encode.html`: encode editor UI, defaults, and help.
-- `src/nodes/decode.html`: decode editor UI, defaults, and help.
+- `src/nodes/protofile.html`, `encode.html`, `decode.html`: dialog, defaults, and help of each node. The help is the home of the option text.
 
 ## Examples
 
-- `examples/*.json`: Node-RED importable example flows.
-- `examples/protos/*.proto`: schemas used by shipped examples.
-
-When changing examples, update README text and `test/examples.spec.js` together.
+- `examples/*.json`: flows for the import menu. The file name is the menu text.
+- `examples/protos/*.proto`: the schemas of the flows.
+- Change an example, `test/runtime/examples.test.js`, and the example list in `test/ui/node-red-protobuf.spec.js` together.
 
 ## Tests
 
-- `test/index.spec.js`: package entrypoint registration.
-- `test/encode.spec.js`: baseline encode loading and error behavior.
-- `test/encode-options.spec.js`: encode input options and invalid payload handling.
-- `test/decode.spec.js`: baseline decode loading and error behavior.
-- `test/decode-options.spec.js`: decode output options.
-- `test/delimited.spec.js`: length-delimited encode/decode behavior.
-- `test/integrated.spec.js`: encode/decode integration.
-- `test/options-roundtrip.spec.js`: encode and decode option interoperability.
-- `test/protofile.spec.js`: protofile config-node loading, inline schemas, watching, imports, and multi-file paths.
-- `test/protofile-endpoint.spec.js`: handler-level edge coverage for `/protobuf-file/types`.
-- `test/protobufjs-fixtures.spec.js`: protobuf.js upstream fixture corpus.
-- `test/runtime-optimizations.spec.js`: status and lookup-cache behavior.
-- `test/examples.spec.js`: example-flow integrity.
-- `test/ui/node-red-protobuf.spec.js`: Node-RED editor dialogs, controls, help text, and import menu.
-- `test/docker/protofile-real-server.test.js`: Docker-only packaged integration against real package layout and embedded Node-RED admin HTTP.
-
-## Test Assets
-
-- `test/assets/options.proto`: option coverage schema with enum, repeated, map, bytes, int64, float, and oneof fields.
-- `test/assets/test.proto`: common encode/decode test schema.
-- `test/assets/proto2.proto`: proto2 required/optional coverage.
-- `test/assets/edition2023.proto` and `test/assets/edition2024.proto`: Editions coverage.
-- `test/assets/protobufjs-tests-data/`: vendored protobuf.js test schemas.
+- `test/runtime/`: tests in a real Node-RED. `in-process.test.js` is the only file that calls the code directly.
+- `test/ui/`: Playwright editor tests. `coverage.js` collects the editor coverage.
+- `test/docker/protofile-real-server.test.js`: the packed package in Docker.
+- `test/helpers/`: `node-red.js` (the Node-RED process), `table.js` (case tables), `edition2026-golden.js`.
+- `test/assets/`: schemas, descriptors, the 2.0.2 record (`upgrade/`), and protobuf.js test data.
 
 ## Scripts
 
-- `scripts/run-docker-tests.js`: runs Docker-only package integration tests.
-- `scripts/update-protobufjs-fixtures.js`: refreshes vendored protobuf.js fixture data when intentionally updating that corpus.
+- `scripts/check-docs.js`: checks links, anchors, file paths, and npm scripts in the documents. `npm run lint` runs it.
+- `scripts/check-editor-coverage.js`: the editor coverage gate.
+- `scripts/check-pack.js`: the list of packed files.
+- `scripts/smoke.js`: install of the packed package in an empty folder.
+- `scripts/run-docker-tests.js`, `scripts/ensure-docker-ubuntu.sh`: the Docker suite.
+- `scripts/profile.js`: the profile.
+- `scripts/update-protobufjs-fixtures.js`: refreshes the protobuf.js test data.
 
-## Local Outputs
+## Configuration
 
-These paths are generated locally and should not be committed by default:
+- `.c8rc.json`: runtime coverage gates. `eslint.config.js`: lint rules. `playwright.config.js`: editor tests.
+- `.github/workflows/ci.yml`, `publish.yml`: CI and release. `.github/dependabot.yml`: dependency updates.
+- `.github/ISSUE_TEMPLATE/`, `PULL_REQUEST_TEMPLATE.md`, `SECURITY.md`: GitHub forms and policy.
 
-- `coverage/`
-- `.nyc_output/`
-- `test-results/`
-- `playwright-report/`
-- `blob-report/`
-- `.codegraph/`
+## Local output
+
+These paths are local. Do not commit them: `coverage/`, `test-results/`, `playwright-report/`, `blob-report/`, `*.tgz`, `.codegraph/`.

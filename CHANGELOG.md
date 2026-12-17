@@ -2,7 +2,55 @@
 
 All notable changes to this package will be documented in this file. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [3.0.0] - unreleased
+
+Version 3.0.0 needs Node.js 24 and Node-RED 5. It adds ProtoJSON, Text Format, binary descriptor files, and Edition 2026. It updates protobuf.js to 8.8.1 and fixes several cases where a node sent wrong data without an error. Saved flows load without a change. Most flows give the same output. Read the first list below. Read the second list if your flows use proto2, Editions, or one of the listed options.
+
+### Breaking changes
+
+For all users:
+
+- The package needs Node.js 24 or newer and Node-RED 5.0.0 or newer. Version 2.0.2 needed Node.js 20.19 and Node-RED 4.1. Update both first, or stay on 2.0.2.
+
+For flows that match one of these cases. Each case gave wrong data or a different message in 2.0.2.
+
+- **Convert plain object and a required field.** A payload without a required field (proto2 or Editions) encoded a default value, such as `0` or an empty string. It is now an invalid payload. This includes a `null` value. Send the field, or set **Invalid payload** to handle the case.
+- **Strict encode and a bytes string.** A string that is not base64 encoded empty or wrong bytes. It is now an invalid payload that names the field. Send valid base64 or base64url.
+- **Text after base64 padding.** Convert plain object accepted `"AQ==xyz"`. The bytes after the padding were uninitialized memory. It is now an invalid payload. Remove the text after the padding.
+- **Decode and a missing required field in a nested message.** The node sent the nested message as if it had the requested type. It is now an error that a Catch node can handle, and the node sends nothing. Make sure that the sender sets the field, or add a Catch node. The same applies to a type that contains itself. A missing top-level field in the object format is still sent as a partial message with a warning.
+- **Decode and malformed data.** protobuf.js 8.8.0 checks declared lengths. Some malformed buffers that decoded before now give "Wire format is invalid". The error text is different. Change any flow that compares error text. The cases are in `test/assets/upgrade/changes.json`.
+- **Output with Defaults.** With **Defaults** on, a bytes default is now base64 text (`"moo"` before, `"bW9v"` now). A default of `inf` or `nan` was `null`. It is now `Infinity` or `NaN`, or the strings `"Infinity"` and `"NaN"` with **JSON floats** on. A string default with an escape such as `"\x41"` gives `A`, not `41`. Change any flow that reads these defaults.
+- **Enum alias in a `.json` schema.** The first alias now wins (`FIRST`, not `SECOND`). `.proto` files do not change. Put the name that you want first.
+- **Schema defaults.** A schema with an invalid integer default now fails when it loads. Correct the default.
+- **Empty Type field.** An empty **Type** gave `messageType.verify is not a function` in encode and `messageType.decode is not a function` in decode. Both nodes now give the error "No protobuf type supplied!". Encode gives this error also with **Warn and drop**, where 2.0.2 wrote a warning. Set **Type** or `msg.protobufType`.
+- **Status after a partial frame.** After a partial frame in delimited mode, the status stays **Message incomplete**. It was **Processed**. Change any Status node that waits for **Processed**.
+- **Delimited decode and a payload that is not a `Buffer`.** The error is now "Wire format is invalid: illegal buffer", with a red status. It was `illegal buffer`, with no status. Send a `Buffer`.
+- **Error text.** A strict encode warning or error now includes the reason, for example `color: enum value expected`. Change any flow that compares this text.
+
+### Added
+
+- ProtoJSON and Text Format. **Encode** has two more values in **Input**. **Decode** has the new list **Output format** with the values JavaScript object (default), ProtoJSON, and Text Format. The field `outputFormat` is new. A flow saved without it keeps the object output.
+- Binary descriptor files. **Proto path** accepts one `.binpb`, `.desc`, or `.protoset` file. **Validate**, **Watch file**, and **Keep case** work as for a `.proto` file.
+- Protobuf Edition 2026. The examples `09 edition 2026 round trip` and `10 protojson and text format` show the new features.
+- **Type** suggests the message types of the selected schema in encode and decode. Free text still works.
+- Help text for each option, with an example and a link.
+- The `npm run profile` and `npm run check:docs` commands for contributors.
+
+### Fixed
+
+- Delimited decode lost all frames after a frame with a missing nested field, and reported **Processed**. A new install of 2.0.2 gets protobuf.js 8.8.1, so it had this fault. Each frame is now decoded from its own bytes.
+- **Watch file** did not work for a schema that imports a bundled Google type, such as `google/protobuf/timestamp.proto`.
+- A schema file or an import that was absent at deploy never loaded. It now loads when it appears, or when the import line is removed. A failed reload keeps the last good schema.
+- A schema change that came during a reload could be lost. This also happened in 2.0.2. The node now watches before it loads.
+- The **Validate** result now clears when you edit the schema. A late reply is ignored.
+
+### Changed
+
+- protobuf.js 8.8.1. It brings the security fixes of 8.8.0 and causes the changes above for Defaults, enum aliases, integer defaults, and malformed data.
+- The dialogs are simpler. Encode has 6 rows. Decode has 5 rows and one closed section, **Object options**, that shows how many options are not the default. **Validate** is next to the schema.
+- The list **Bytes** is removed from the encode dialog. Both of its values accept both base64 alphabets. The saved value `inputBytesType` stays in saved flows, and the node ignores it.
+- The editor uses theme colors.
+- Publishing starts from an approved GitHub Release. Dependabot replaces Renovate. The test tools are `node:test`, `c8`, and a real Node-RED process. These changes do not affect users.
 
 ## [2.0.2] - 2026-07-18
 
@@ -27,7 +75,7 @@ All notable changes to this package will be documented in this file. The format 
 
 ## [2.0.0] - 2026-06-14
 
-First release under the `@pauldeng/` npm scope. Continuation of [`node-red-contrib-protobuf`](https://www.npmjs.com/package/node-red-contrib-protobuf) `1.1.2` by [Alexander Wellbrock](https://w4tsn.github.io/blog), which has been unmaintained since 2023-01-06.
+First release under the `@pauldeng/` npm scope. Continuation of [`node-red-contrib-protobuf`](https://www.npmjs.com/package/node-red-contrib-protobuf) `1.1.2` by Alexander Wellbrock, which has been unmaintained since 2023-01-06.
 
 ### Changed
 
@@ -72,7 +120,7 @@ First release under the `@pauldeng/` npm scope. Continuation of [`node-red-contr
 
 For the `1.1.x` and earlier history, see the original [`node-red-contrib-protobuf`](https://www.npmjs.com/package/node-red-contrib-protobuf) on npm and its upstream repository.
 
-[Unreleased]: https://github.com/pauldeng/node-red-contrib-protobuf/compare/v2.0.2...HEAD
+[3.0.0]: https://github.com/pauldeng/node-red-contrib-protobuf/compare/v2.0.2...HEAD
 [2.0.2]: https://github.com/pauldeng/node-red-contrib-protobuf/releases/tag/v2.0.2
 [2.0.1]: https://github.com/pauldeng/node-red-contrib-protobuf/releases/tag/v2.0.1
 [2.0.0]: https://github.com/pauldeng/node-red-contrib-protobuf/releases/tag/v2.0.0
