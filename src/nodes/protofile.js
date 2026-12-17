@@ -13,8 +13,17 @@ function splitProtopath (protopath) {
 }
 
 // Load one or more proto files into a protobuf.js Root.
-function loadProtoRoot (protopath, keepCase) {
-    return new Root().loadSync(splitProtopath(protopath), { keepCase: keepCase === true });
+// The caller can pass the Root: loadSync fills root.files with every path it
+// tried before it reads one, so the list is still there after a throw.
+function loadProtoRoot (protopath, keepCase, root = new Root()) {
+    return root.loadSync(splitProtopath(protopath), { keepCase: keepCase === true });
+}
+
+// The files on disk that a load used or tried. protobuf.js lists bundled
+// Google types ("google/protobuf/timestamp.proto") too, and it always uses the
+// bundled copy, even if a real file has that path. Those are not watched.
+function filesToWatch (root) {
+    return root.files.filter((file) => file && !protobufjs.common.get(file));
 }
 
 // Parse an inline protobuf definition string into a Root. Inline schemas
@@ -29,11 +38,11 @@ function parseProtoContent (content, keepCase) {
 
 // Load the proto types from either a file path or inline content. Shared by
 // the runtime node and the validate endpoint so they never load differently.
-function loadProtoTypes (opts) {
+function loadProtoTypes (opts, root) {
     if (opts.sourceType === 'inline') {
         return parseProtoContent(opts.protocontent, opts.keepCase);
     }
-    return loadProtoRoot(opts.protopath, opts.keepCase);
+    return loadProtoRoot(opts.protopath, opts.keepCase, root);
 }
 
 // Collect the fully-qualified names of every message type in a root,
@@ -93,12 +102,19 @@ module.exports = function (RED) {
         const protoFileNode = this;
         let reloadTimer = null;
 
+        let watchedFiles = [];
+
         protoFileNode.load = function () {
+            const root = new Root();
             try {
-                protoFileNode.protoTypes = loadProtoTypes(protoFileNode);
+                protoFileNode.protoTypes = loadProtoTypes(protoFileNode, root);
+                watchedFiles = filesToWatch(root);
                 return true;
             }
             catch (error) {
+                // Keep watching what was watched, and add the files that this load tried.
+                // An absent file or import is then loaded when it appears.
+                watchedFiles = [...new Set([...watchedFiles, ...filesToWatch(root)])];
                 protoFileNode.error('Proto file could not be loaded. ' + error);
                 return false;
             }
@@ -108,18 +124,19 @@ module.exports = function (RED) {
             protoFileNode.protoFileWatchers = [];
         };
         const reloadFromDisk = function () {
-            if (protoFileNode.protoTypes.files.some((watchedFile) => !fs.existsSync(watchedFile))) {
-                protoFileNode.watchProtopath();
-                return;
-            }
-            if (protoFileNode.load()) {
-                protoFileNode.log('Protobuf file changed on disk. Reloaded.');
+            // A configured file can be absent for a moment during a save: wait for it.
+            // An absent import is tried: the load works if the import is no longer needed,
+            // and otherwise it logs the error and keeps the last good schema.
+            if ([].concat(protoFileNode.protopath).every((configured) => fs.existsSync(configured))) {
+                if (protoFileNode.load()) {
+                    protoFileNode.log('Protobuf file changed on disk. Reloaded.');
+                }
             }
             protoFileNode.watchProtopath();
         };
         protoFileNode.watchProtopath = function () {
             protoFileNode.closeWatchers();
-            for (const watchedFile of protoFileNode.protoTypes.files) {
+            for (const watchedFile of watchedFiles) {
                 const watchedDir = path.dirname(watchedFile);
                 const watchedName = path.basename(watchedFile);
                 try {
@@ -149,8 +166,9 @@ module.exports = function (RED) {
             protoFileNode.closeWatchers();
         });
         protoFileNode.load();
-        // Inline definitions have no file to watch.
-        if (protoFileNode.protoTypes !== undefined && protoFileNode.sourceType !== 'inline' && protoFileNode.watchFile) {
+        // Inline definitions have no file to watch. A failed first load still
+        // watches the files it tried.
+        if (protoFileNode.sourceType !== 'inline' && protoFileNode.watchFile) {
             protoFileNode.watchProtopath();
         }
     }
