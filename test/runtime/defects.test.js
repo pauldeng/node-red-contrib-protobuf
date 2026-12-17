@@ -97,9 +97,9 @@ for (const delimited of [false, true]) {
   });
 }
 
-// After a partial frame in delimited mode, the status stays "Message incomplete".
+// After a partial frame in delimited mode, the status stays "Message incomplete". One warning for all frames.
 const INCOMPLETE = "Received message contains empty fields. Incomplete message will be forwarded.";
-const frames = "040a026f6b" + "0312016e" + "040a026f6b"; // ok, partial (no name), ok
+const frames = "040a026f6b" + "0312016e" + "0312016e" + "040a026f6b"; // ok, 2 partial (no name), ok
 for (const output of ["messages", "array"]) {
   add({
     id: `partial-${output}`,
@@ -108,7 +108,7 @@ for (const output of ["messages", "array"]) {
     schema: "req",
     type: "Req",
     payload: { vt: "bin", v: JSON.stringify([...Buffer.from(frames, "hex")]) },
-    out: output === "array" ? ['[{"name":"ok"},{"note":"n"},{"name":"ok"}]'] : ['{"name":"ok"}', '{"note":"n"}', '{"name":"ok"}'],
+    out: output === "array" ? ['[{"name":"ok"},{"note":"n"},{"note":"n"},{"name":"ok"}]'] : ['{"name":"ok"}', '{"note":"n"}', '{"note":"n"}', '{"name":"ok"}'],
     warned: [INCOMPLETE],
     status: { fill: "yellow", text: "Message incomplete" },
   });

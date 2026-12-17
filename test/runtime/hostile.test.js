@@ -29,6 +29,7 @@ const cases = {
   "empty messages, Text Format": { unit: EMPTY_MESSAGE, config: { outputFormat: "textformat" } },
   "empty strings": { unit: hex(field("repeatedString").uint32(0)), config: { outputFormat: "protojson" } },
   "64-bit numbers in a packed list": { head: (n) => list("repeatedInt64", n), unit: "01", config: { outputFormat: "protojson" } },
+  "numbers in a packed list, Text Format": { head: (n) => list("repeatedInt32", n), unit: "01", config: { outputFormat: "textformat" } },
   "empty messages of a large type": { ...LARGE_TYPE, unit: hex(field("repeatedNestedMessage").uint32(2).uint32(18).uint32(0)), config: { outputFormat: "protojson" } },
   "empty frames": { ...LARGE_TYPE, unit: "00", config: { outputFormat: "protojson", delimited: true, delimitedOutput: "array" } },
   "empty messages inside an Any": { head: (n) => list("optionalAny", (n * EMPTY_MESSAGE.length) / 2, anyHead((n * EMPTY_MESSAGE.length) / 2)), unit: EMPTY_MESSAGE, config: { outputFormat: "protojson" } },

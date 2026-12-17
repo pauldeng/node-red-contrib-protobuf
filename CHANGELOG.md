@@ -25,7 +25,7 @@ For flows that match one of these cases. Each case gave wrong data or a differen
 - **Empty Type field.** An empty **Type** gave `messageType.verify is not a function` in encode and `messageType.decode is not a function` in decode. Both nodes now give the error "No protobuf type supplied!". Encode gives this error also with **Warn and drop**, where 2.0.2 wrote a warning. Set **Type** or `msg.protobufType`.
 - **Status after a partial frame.** After a partial frame in delimited mode, the status stays **Message incomplete**. It was **Processed**. Change any Status node that waits for **Processed**.
 - **Delimited decode and a payload that is not a `Buffer`.** The error is now "Wire format is invalid: illegal buffer", with a red status. It was `illegal buffer`, with no status. Send a `Buffer`.
-- **Decode and hostile buffers.** The new option **Drop hostile buffers** is on, also for the nodes of a saved flow. A payload that makes more than 1,000,000 items (messages, lists, maps, strings, bytes values, and 64-bit values) is now an error, and the node sends nothing. A payload larger than 16 MB can make one item for each 16 bytes. If you have real messages of this kind from a trusted sender, clear the option.
+- **Decode and hostile buffers.** The new option **Drop hostile buffers** is on, also for the nodes of a saved flow. A payload that makes more than 1,000,000 items (messages, lists, maps, strings, bytes values, 64-bit values, and in Text Format each number) is now an error, and the node sends nothing. A payload larger than 16 MB can make one item for each 16 bytes. If you have real messages of this kind from a trusted sender, clear the option.
 - **Example schemas.** The examples now use the official test schemas of the protobuf project. The old files in `examples/protos/`, such as `proto3.proto` and `sensor.proto`, are gone. If your flow uses one of them, copy the file from version 2.0.2 to your own folder and change **Proto path**.
 - **Error text.** A decode error for a buffer that is cut short now says "truncated message". A strict encode warning or error now includes the reason, for example `color: enum value expected`. Change any flow that compares this text.
 
@@ -60,6 +60,8 @@ For flows that match one of these cases. Each case gave wrong data or a differen
 - The list **Bytes** is removed from the encode dialog. Both of its values accept both base64 alphabets. The saved value `inputBytesType` stays in saved flows, and the node ignores it.
 - **Proto file** is now **Schema** in encode and decode, because the schema can also be inline. The saved field `protofile` does not change.
 - **Defaults** disables **Empty arrays** and **Empty objects** in the decode dialog, because it includes both.
+- Decode warns once for a delimited payload with incomplete messages, not once for each message.
+- ProtoJSON input with very many fields, and schemas with very many imports, are faster.
 - The editor uses theme colors.
 - Publishing starts from an approved GitHub Release. Dependabot replaces Renovate. The test tools are `node:test`, `c8`, and a real Node-RED process. These changes do not affect users.
 

@@ -35,6 +35,27 @@ const STRING_VALUE_TYPES = new Set([
     'BytesValue', 'DoubleValue', 'Duration', 'FieldMask', 'FloatValue', 'Int64Value', 'StringValue', 'Timestamp', 'UInt64Value', 'Value'
 ].map((name) => `.google.protobuf.${name}`));
 
+// The fields of a type that are or can contain an Any, by each name that ProtoJSON input can use.
+const anyFields = new WeakMap();
+function fieldsWithAny (type) {
+    if (!anyFields.has(type)) {
+        const fields = new Map();
+        for (const field of type.fieldsArray) {
+            const { resolvedType, declaringField } = field;
+            if (!(resolvedType instanceof protobufjs.Type) || !(resolvedType.fullName === '.google.protobuf.Any' || canContainAny(resolvedType))) {
+                continue;
+            }
+            const names = declaringField
+                // ProtoJSON writes the name of an extension as "[package.name]".
+                ? [`[${declaringField.fullName.slice(1).replace(/[^.]+$/, (last) => declaringField.protoName || last)}]`]
+                : [field.name, field.jsonName, field.protoName];
+            names.forEach((name) => fields.set(name, field));
+        }
+        anyFields.set(type, fields);
+    }
+    return anyFields.get(type);
+}
+
 // Whether a ProtoJSON value has an Any with content but without the name of its type. protobuf.js gives
 // an empty Any for a missing "@type", and an internal error for an empty name.
 function hasUntypedAny (type, value) {
@@ -50,11 +71,8 @@ function hasUntypedAny (type, value) {
         return hasUntypedAny(inner, inner === type ? value.value : value);
     }
     return canContainAny(type) && Object.entries(value).some(([key, item]) => {
-        const field = type.fieldsArray.find(({ name, jsonName, protoName, declaringField }) => declaringField
-            // ProtoJSON writes the name of an extension as "[package.name]".
-            ? key === `[${declaringField.fullName.slice(1).replace(/[^.]+$/, (last) => declaringField.protoName || last)}]`
-            : [name, jsonName, protoName].includes(key));
-        if (!item || !(field?.resolvedType instanceof protobufjs.Type)) {
+        const field = fieldsWithAny(type).get(key);
+        if (!item || !field) {
             return false;
         }
         const items = field.map || field.repeated ? Object.values(item) : [item];

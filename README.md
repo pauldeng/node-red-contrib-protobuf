@@ -150,7 +150,7 @@ Proto3 does not send a field that has its default value (`false`, `0`, `""`). Af
 
 Decode is synchronous. A small hostile buffer can make a very large object. An empty sub-message has only 2 bytes, but protobuf.js makes a list or a map for each of its repeated and map fields. The option **Drop hostile buffers** of the decode node stops this. It is on by default, also for the nodes of an older flow.
 
-The node counts these items while it decodes: messages, lists, maps, strings, bytes values, and 64-bit values. Above 1,000,000 items in one payload, it reports an error and sends nothing. A payload larger than 16 MB can make one item for each 16 bytes. Fields that are not in the schema do not count.
+The node counts these items while it decodes: messages, lists, maps, strings, bytes values, and 64-bit values. In Text Format, each number is also an item. Above 1,000,000 items in one payload, it reports an error and sends nothing. A payload larger than 16 MB can make one item for each 16 bytes. Fields that are not in the schema do not count.
 
 Measured on one machine with Node.js 26 and the default heap limit:
 
@@ -158,9 +158,12 @@ Measured on one machine with Node.js 26 and the default heap limit:
 | --- | --- | --- | --- |
 | Empty sub-messages | 10 MB | 2 s, 1.1 GB | Dropped in 0.2 s, 0.1 GB |
 | Empty delimited frames, one message each | 10 MB | 18 s, 1.5 GB | Dropped in 0.2 s, 0.1 GB |
+| List of small numbers, Text Format | 10 MB | 4 s, 1.7 GB | Dropped in 0.4 s, 0.3 GB |
 | Empty sub-messages, or empty delimited frames with one message each | 20 MB | Node-RED stops (out of memory) | Dropped in 0.2 s, 0.1 GB |
 
 Clear the option only if you trust the sender and have real messages above the limit. The limit does not count the values that **Defaults**, **Empty arrays**, and **Empty objects** add.
+
+With **Delimited output** "One message per item", each output message has a copy of the other properties of the input message. 4,096 bytes can make 4,096 messages. The option does not count these copies. If the sender is not trusted, select "One message with an array", or remove large properties before **decode**.
 
 The option does not limit the size of a payload. A normal buffer of 10 MB with small items adds about 200 MB. If a sender is not trusted, also limit the size before **decode**, in a Function node:
 

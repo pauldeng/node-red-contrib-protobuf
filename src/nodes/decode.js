@@ -79,14 +79,19 @@ const MAX_ITEMS = 1000000;
 const MIN_BYTES_PER_ITEM = 16;
 class HostileBufferError extends Error {}
 
-// The payload that a node decodes now: { byteLength, limit, items }. Undefined: do not count.
+// The payload that a node decodes now: { byteLength, limit, items, reads }. Undefined: do not count.
 let budget;
 function count (items) {
     if (budget && (budget.items += items) > budget.limit) {
         throw new HostileBufferError(`Buffer dropped: ${budget.byteLength} bytes make more than ${budget.limit} items. To decode it, clear "Drop hostile buffers".`);
     }
 }
-const createBudget = (byteLength = 0) => ({ byteLength, limit: Math.floor(Math.max(MAX_ITEMS, byteLength / MIN_BYTES_PER_ITEM)), items: 0 });
+const createBudget = (byteLength = 0, outputFormat) => ({
+    byteLength,
+    limit: Math.floor(Math.max(MAX_ITEMS, byteLength / MIN_BYTES_PER_ITEM)),
+    items: 0,
+    reads: outputFormat === 'textformat' ? countedTextReads : countedReads
+});
 
 // Make the messages of a schema count themselves. protobuf.js makes a constructor when it needs it.
 const countedRoots = new WeakSet();
@@ -121,10 +126,26 @@ function countMessages (root) {
     })(root);
 }
 
-const countedReads = Object.fromEntries(['string', 'stringVerify', 'bytes', 'int64', 'uint64', 'sint64', 'fixed64', 'sfixed64'].map((name) => [name, function () {
+const countReads = (names) => Object.fromEntries(names.map((name) => [name, function () {
     count(1);
     return Object.getPrototypeOf(this)[name].call(this);
 }]));
+const countedReads = countReads(['string', 'stringVerify', 'bytes', 'int64', 'uint64', 'sint64', 'fixed64', 'sfixed64']);
+// Text Format writes a line for each number, also for a number of 1 byte in a list. protobuf.js reads
+// int32, sint32, and enum values with uint32(), and a packed list of numbers with one call.
+const countedTextReads = {
+    ...countedReads,
+    ...countReads(['uint32', 'bool', 'fixed32', 'sfixed32', 'float', 'double']),
+    ...Object.fromEntries(['uint32s', 'int32s', 'sint32s', 'bools', 'fixed32s', 'sfixed32s', 'floats', 'doubles'].map((name) => [name, function (list = []) {
+        const { items } = budget;
+        const { length } = list;
+        Object.getPrototypeOf(this)[name].call(this, list);
+        // The call can also count some of its numbers. Count each number once.
+        budget.items = items;
+        count(list.length - length);
+        return list;
+    }]))
+};
 // The first call replaces Reader.create, so make it before convertPayload() keeps the function.
 protobufjs.Reader.create(Buffer.alloc(0));
 
@@ -139,7 +160,7 @@ function convertPayload (payloadBudget, convert) {
     util.longToHash = String;
     budget = payloadBudget;
     if (budget) {
-        Reader.create = (buffer) => Object.assign(create(buffer), countedReads);
+        Reader.create = (buffer) => Object.assign(create(buffer), payloadBudget.reads);
     }
     try {
         return convert();
@@ -211,7 +232,7 @@ module.exports = function (RED) {
 
             const decoded = [];
             let incomplete = false;
-            const payloadBudget = node.dropHostile ? createBudget(msg.payload?.length) : undefined;
+            const payloadBudget = node.dropHostile ? createBudget(msg.payload?.length, node.outputFormat) : undefined;
             if (payloadBudget) {
                 countMessages(messageType.root);
             }
@@ -224,8 +245,11 @@ module.exports = function (RED) {
                         if (!(exception instanceof protobufjs.util.ProtocolError) || !forwardsIncomplete(exception, messageType)) {
                             throw exception;
                         }
-                        node.warn('Received message contains empty fields. Incomplete message will be forwarded.');
-                        setStatus({fill: 'yellow', shape: 'dot', text: 'Message incomplete'});
+                        // Warn once for each payload: a small delimited payload can have very many frames.
+                        if (!incomplete) {
+                            node.warn('Received message contains empty fields. Incomplete message will be forwarded.');
+                            setStatus({fill: 'yellow', shape: 'dot', text: 'Message incomplete'});
+                        }
                         incomplete = true;
                         decoded.push(convertPayload(payloadBudget, () => decodeToObject(messageType, exception.instance, node)));
                     }

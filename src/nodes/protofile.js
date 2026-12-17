@@ -21,7 +21,7 @@ const GOOGLE_FILES = path.join(path.dirname(require.resolve('protobufjs')), 'goo
 // folder of each configured file, as protoc does with --proto_path, and then in protobuf.js itself.
 function addImportFolders (root, paths) {
     const resolvePath = root.resolvePath;
-    const folders = [...paths.map((file) => path.dirname(file)), path.resolve(GOOGLE_FILES, '..', '..')];
+    const folders = [...new Set(paths.map((file) => path.dirname(file))), path.resolve(GOOGLE_FILES, '..', '..')];
     root.resolvePath = (origin, target) => {
         const first = resolvePath(origin, target);
         // A configured file has no origin. It is only where its path says.
