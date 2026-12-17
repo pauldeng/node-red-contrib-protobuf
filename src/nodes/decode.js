@@ -1,4 +1,5 @@
 const protobufjs = require('protobufjs');
+const { canContainItself, createNodeHelpers } = require('../lib/message-type');
 
 // Map the node config to a protobuf.js toObject() options object. Absent keys
 // fall back to the historical defaults (string enums/longs/bytes, no defaults),
@@ -94,41 +95,6 @@ function decodeToObject (messageType, message, options, bytesType) {
     return bytesType === 'Base64Url' ? convertBytesToBase64Url(messageType, object) : object;
 }
 
-// protobuf.js does not say which level of a message lacks a required field. The partial message
-// is the requested type only if that type cannot appear below itself. Calculated once per type,
-// and only after the first ProtocolError.
-const containsItself = new WeakMap();
-function canContainItself (type) {
-    if (!containsItself.has(type)) {
-        const visited = new Set();
-        const pending = [type];
-        let found = false;
-        while (!found && pending.length > 0) {
-            for (const field of pending.pop().fieldsArray) {
-                // Inline schemas are not resolved at load time. An unresolvable field cannot be
-                // attributed, so treat it like a type that contains itself (never throw here).
-                let next;
-                try {
-                    next = field.resolve().resolvedType;
-                }
-                catch {
-                    found = true;
-                    break;
-                }
-                if (next === type) {
-                    found = true;
-                }
-                else if (next instanceof protobufjs.Type && !visited.has(next)) {
-                    visited.add(next);
-                    pending.push(next);
-                }
-            }
-        }
-        containsItself.set(type, found);
-    }
-    return containsItself.get(type);
-}
-
 function isTopLevelMiss (messageType, exception) {
     return exception.instance !== undefined && exception.instance.$type === messageType && !canContainItself(messageType);
 }
@@ -149,86 +115,23 @@ module.exports = function (RED) {
         this.bytesType = config.bytesType;
         const node = this;
 
-        // Only push a status update when it actually changes. node.status()
-        // emits a runtime event per call, so skipping no-op updates keeps the
-        // per-message hot path cheap on busy flows.
-        let lastStatusKey = null;
-        function setStatus (status) {
-            const key = status.fill + '|' + status.shape + '|' + status.text;
-            if (key === lastStatusKey) {
-                return;
-            }
-            lastStatusKey = key;
-            node.status(status);
-        }
-
-        // Cache the resolved message type so a steady stream of the same type
-        // does not re-walk the proto namespace on every message. Keyed on the
-        // proto root identity so a protofile reload (which replaces the root)
-        // invalidates the cache automatically.
-        let cachedRoot = null;
-        let cachedName = null;
-        let cachedType = null;
-        function lookupMessageType (root, name) {
-            if (root === cachedRoot && name === cachedName) {
-                return cachedType;
-            }
-            const type = root.lookupType(name);
-            cachedRoot = root;
-            cachedName = name;
-            cachedType = type;
-            return type;
-        }
-
-        function completeWithError (msg, done, error, statusText) {
-            setStatus({fill: 'red', shape: 'dot', text: statusText});
-            if (done) {
-                done(error);
-            }
-            else {
-                node.error(error, msg);
-            }
-        }
-
-        function completeWithoutError (done) {
-            if (done) {
-                done();
-            }
-        }
-
-        function resolveMessageType (msg, done) {
-            msg.protobufType = msg.protobufType || node.protoType;
-            if (msg.protobufType === undefined) {
-                completeWithError(msg, done, new Error('No protobuf type supplied!'), 'Protobuf type missing');
-                return undefined;
-            }
-            if (!node.protofile) {
-                completeWithError(msg, done, new Error('No .proto file configured!'), 'Protofile missing');
-                return undefined;
-            }
-            if (node.protofile.protoTypes === undefined) {
-                completeWithError(msg, done, new Error('No .proto types loaded! Check that the file exists and that node-red has permission to access it.'), 'Protofile not ready');
-                return undefined;
-            }
-            try {
-                return lookupMessageType(node.protofile.protoTypes, msg.protobufType);
-            }
-            catch (error) {
-                const available = Object.keys((node.protofile.protoTypes && node.protofile.protoTypes.nested) || {});
-                node.warn(`Problem while looking up the message type "${msg.protobufType}" in ${node.protofile.protopath}. Available types: ${available.join(', ') || '(none)'}. ${error}`);
-                setStatus({fill: 'yellow', shape: 'dot', text: 'Message type not found'});
-                completeWithoutError(done);
-                return undefined;
-            }
-        }
+        const { setStatus, completeWithError, completeWithoutError, resolveMessageType } = createNodeHelpers(node);
 
         node.on('input', function (msg, send, done) {
             const messageType = resolveMessageType(msg, done);
             if (!messageType) return;
 
             if (node.delimited) {
-                const reader = protobufjs.Reader.create(msg.payload);
+                let reader;
+                try {
+                    reader = protobufjs.Reader.create(msg.payload);
+                }
+                catch (exception) {
+                    completeWithError(msg, done, new Error(`Wire format is invalid: ${exception.message}`), 'Wire format invalid');
+                    return;
+                }
                 const decodedMessages = [];
+                let incomplete = false;
                 while (reader.pos < reader.len) {
                     try {
                         // Skip the whole frame first: a ProtocolError must not leave the reader
@@ -247,6 +150,7 @@ module.exports = function (RED) {
                             }
                             node.warn('Received message contains empty fields. Incomplete message will be forwarded.');
                             setStatus({fill: 'yellow', shape: 'dot', text: 'Message incomplete'});
+                            incomplete = true;
                             decodedMessages.push(decodeToObject(messageType, exception.instance, node.decodeOptions, node.bytesType));
                             continue;
                         }
@@ -260,7 +164,9 @@ module.exports = function (RED) {
                     completeWithoutError(done);
                     return;
                 }
-                setStatus({fill: 'green', shape: 'dot', text: 'Processed'});
+                if (!incomplete) {
+                    setStatus({fill: 'green', shape: 'dot', text: 'Processed'});
+                }
                 if (node.delimitedOutput === 'array') {
                     msg.payload = decodedMessages;
                     send(msg);

@@ -1,53 +1,46 @@
 const protobufjs = require('protobufjs');
+const { canContainBytes, canContainRequired, createNodeHelpers } = require('../lib/message-type');
 
-function fromBase64Url (value) {
-    const converted = value.replace(/-/g, '+').replace(/_/g, '/');
-    const padding = converted.length % 4;
-    return padding === 0 ? converted : converted + '='.repeat(4 - padding);
+// Strict encode accepts a bytes string without padding, in both alphabets, with ASCII whitespace
+// (protobuf.js ignores all of these). Anything else is not base64 and would encode as wrong bytes.
+function isBase64 (text) {
+    const clean = text.replace(/[\t\n\f\r ]/g, '');
+    return /^([A-Za-z0-9+/_-]+={0,2})?$/.test(clean) && clean.replace(/=+$/, '').length % 4 !== 1;
 }
 
-function normalizeBase64UrlBytes (messageType, object) {
+// The path of the first bytes string in the payload that is not base64, or undefined.
+function findInvalidBytes (type, object) {
     if (!object || typeof object !== 'object') {
-        return object;
+        return undefined;
     }
-    const normalized = Array.isArray(object) ? object.slice() : { ...object };
-    for (const field of messageType.fieldsArray) {
-        const value = normalized[field.name];
+    for (const field of type.fieldsArray) {
+        // protobuf.js ignores inherited properties.
+        const value = Object.hasOwn(object, field.name) ? object[field.name] : undefined;
         if (value === undefined || value === null) {
             continue;
         }
-        if (field.type === 'bytes') {
-            if (field.map) {
-                normalized[field.name] = Object.fromEntries(Object.entries(value).map(function ([key, item]) {
-                    return [key, typeof item === 'string' ? fromBase64Url(item) : item];
-                }));
-            }
-            else if (field.repeated) {
-                normalized[field.name] = value.map(function (item) {
-                    return typeof item === 'string' ? fromBase64Url(item) : item;
-                });
-            }
-            else if (typeof value === 'string') {
-                normalized[field.name] = fromBase64Url(value);
-            }
+        let items = [[field.name, value]];
+        if (field.map && typeof value === 'object') {
+            items = Object.entries(value).map(([key, item]) => [`${field.name}[${key}]`, item]);
         }
-        else if (field.resolvedType && field.resolvedType.fieldsArray) {
-            if (field.map) {
-                normalized[field.name] = Object.fromEntries(Object.entries(value).map(function ([key, item]) {
-                    return [key, normalizeBase64UrlBytes(field.resolvedType, item)];
-                }));
+        else if (field.repeated && Array.isArray(value)) {
+            items = value.map((item, index) => [`${field.name}[${index}]`, item]);
+        }
+        for (const [path, item] of items) {
+            if (field.type === 'bytes') {
+                if (typeof item === 'string' && !isBase64(item)) {
+                    return path;
+                }
             }
-            else if (field.repeated) {
-                normalized[field.name] = value.map(function (item) {
-                    return normalizeBase64UrlBytes(field.resolvedType, item);
-                });
-            }
-            else {
-                normalized[field.name] = normalizeBase64UrlBytes(field.resolvedType, value);
+            else if (field.resolvedType instanceof protobufjs.Type) {
+                const inner = findInvalidBytes(field.resolvedType, item);
+                if (inner) {
+                    return `${path}.${inner}`;
+                }
             }
         }
     }
-    return normalized;
+    return undefined;
 }
 
 module.exports = function (RED) {
@@ -62,52 +55,7 @@ module.exports = function (RED) {
         this.validationFailure = config.validationFailure === 'error' ? 'error' : 'warn';
         const node = this;
 
-        // Only push a status update when it actually changes. node.status()
-        // emits a runtime event per call, so skipping no-op updates keeps the
-        // per-message hot path cheap on busy flows.
-        let lastStatusKey = null;
-        function setStatus (status) {
-            const key = status.fill + '|' + status.shape + '|' + status.text;
-            if (key === lastStatusKey) {
-                return;
-            }
-            lastStatusKey = key;
-            node.status(status);
-        }
-
-        // Cache the resolved message type so a steady stream of the same type
-        // does not re-walk the proto namespace on every message. Keyed on the
-        // proto root identity so a protofile reload (which replaces the root)
-        // invalidates the cache automatically.
-        let cachedRoot = null;
-        let cachedName = null;
-        let cachedType = null;
-        function lookupMessageType (root, name) {
-            if (root === cachedRoot && name === cachedName) {
-                return cachedType;
-            }
-            const type = root.lookupType(name);
-            cachedRoot = root;
-            cachedName = name;
-            cachedType = type;
-            return type;
-        }
-
-        function completeWithError (msg, done, error, statusText) {
-            setStatus({fill: 'red', shape: 'dot', text: statusText});
-            if (done) {
-                done(error);
-            }
-            else {
-                node.error(error, msg);
-            }
-        }
-
-        function completeWithoutError (done) {
-            if (done) {
-                done();
-            }
-        }
+        const { setStatus, completeWithError, completeWithoutError, resolveMessageType } = createNodeHelpers(node);
 
         function invalidPayloadMessage (index) {
             if (index === undefined) {
@@ -129,51 +77,29 @@ module.exports = function (RED) {
         function preparePayload (messageType, payload, index) {
             const messageText = invalidPayloadMessage(index);
             try {
-                const input = node.inputBytesType === 'Base64Url'
-                    ? normalizeBase64UrlBytes(messageType, payload)
-                    : payload;
                 if (node.inputConversion === 'fromObject') {
-                    const message = messageType.fromObject(input);
-                    const reason = messageType.verify(message);
+                    const message = messageType.fromObject(payload);
+                    // verify() reads default values, so a missing required field passes on the
+                    // message itself. toObject() copies only the fields that are set.
+                    const reason = messageType.verify(canContainRequired(messageType) ? messageType.toObject(message) : message);
                     if (reason) {
                         return { error: new Error(`${messageText} ${reason}`) };
                     }
                     return { message };
                 }
 
-                if (messageType.verify(input)) {
-                    return { error: new Error(messageText) };
+                const reason = messageType.verify(payload);
+                if (reason) {
+                    return { error: new Error(`${messageText} ${reason}`) };
                 }
-                return { message: messageType.create(input) };
+                const invalid = canContainBytes(messageType) && findInvalidBytes(messageType, payload);
+                if (invalid) {
+                    return { error: new Error(`${messageText} ${invalid}: invalid base64 string`) };
+                }
+                return { message: messageType.create(payload) };
             }
             catch (error) {
                 return { error: new Error(`${messageText} ${error.message}`) };
-            }
-        }
-
-        function resolveMessageType (msg, done) {
-            msg.protobufType = msg.protobufType || node.protoType;
-            if (msg.protobufType === undefined) {
-                completeWithError(msg, done, new Error('No protobuf type supplied!'), 'Protobuf type missing');
-                return undefined;
-            }
-            if (!node.protofile) {
-                completeWithError(msg, done, new Error('No .proto file configured!'), 'Protofile missing');
-                return undefined;
-            }
-            if (node.protofile.protoTypes === undefined) {
-                completeWithError(msg, done, new Error('No .proto types loaded! Check that the file exists and that node-red has permission to access it.'), 'Protofile not ready');
-                return undefined;
-            }
-            try {
-                return lookupMessageType(node.protofile.protoTypes, msg.protobufType);
-            }
-            catch (error) {
-                const available = Object.keys((node.protofile.protoTypes && node.protofile.protoTypes.nested) || {});
-                node.warn(`Problem while looking up the message type "${msg.protobufType}" in ${node.protofile.protopath}. Available types: ${available.join(', ') || '(none)'}. ${error}`);
-                setStatus({fill: 'yellow', shape: 'dot', text: 'Message type not found'});
-                completeWithoutError(done);
-                return undefined;
             }
         }
 

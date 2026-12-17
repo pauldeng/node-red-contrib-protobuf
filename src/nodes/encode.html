@@ -120,7 +120,7 @@ Encodes a JavaScript object into a protobuf binary buffer.
 ### Input options
 
 : Input conversion (string) : **Strict** verifies the payload as supplied. **Convert plain object** uses protobuf.js fromObject before encoding, accepting JSON-friendly values such as enum names, base64 bytes strings, and string 64-bit integers.
-: Bytes (string) : **String (base64)** expects normal base64 strings for `bytes` fields. **String (base64url)** accepts URL-safe base64 strings such as `-_8`.
+: Bytes (string) : **String (base64)** and **String (base64url)** both accept base64 and base64url strings for `bytes` fields, with or without padding. **Strict** input ignores ASCII whitespace, and a string that is not base64 is an invalid payload. The name of the field is in the message.
 : Invalid payload (string) : **Warn and drop** logs a warning and sends nothing. **Raise error** reports an error so Node-RED Catch nodes can handle invalid payloads.
 
 ### Details
@@ -131,7 +131,7 @@ With **Input conversion** set to **Convert plain object**, the payload is first 
 
 msg.protobufType overrides the configured message type.
 
-If the payload does not match the selected type, the node reports a warning and sends nothing by default. Set **Invalid payload** to **Raise error** when invalid messages should be handled by a Node-RED Catch node.
+If the payload does not match the selected type, the node reports a warning and sends nothing by default. The text gives the reason, for example `color: enum value expected`. With **Convert plain object**, a missing required field is also an invalid payload. Set **Invalid payload** to **Raise error** when invalid messages should be handled by a Node-RED Catch node.
 
 With **Delimited** enabled, the payload may be a single object or an array of objects. Each object becomes one length-prefixed message and the output buffer contains them back to back - the framing used for streams and files of concatenated messages.
 

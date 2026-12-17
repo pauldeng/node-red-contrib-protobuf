@@ -102,5 +102,189 @@
         }
       }
     ]
+  },
+  "e23-empty-type": {
+    "reason": "Fix: an empty message type counts as absent in both nodes",
+    "caught": [
+      "Error: No protobuf type supplied!"
+    ],
+    "catchFired": true,
+    "logged": [],
+    "status": [
+      {
+        "fill": "red",
+        "shape": "dot",
+        "text": "Protobuf type missing"
+      }
+    ]
+  },
+  "d30-empty-type": {
+    "reason": "Fix: an empty message type counts as absent in both nodes",
+    "caught": [
+      "Error: No protobuf type supplied!"
+    ],
+    "status": [
+      {
+        "fill": "red",
+        "shape": "dot",
+        "text": "Protobuf type missing"
+      }
+    ]
+  },
+  "d29-delimited-payload-string-not-buffer": {
+    "reason": "Fix: a delimited payload that is not a Buffer is reported as an invalid wire format, like the plain decode",
+    "caught": [
+      "Error: Wire format is invalid: illegal buffer"
+    ],
+    "status": [
+      {
+        "fill": "red",
+        "shape": "dot",
+        "text": "Wire format invalid"
+      }
+    ]
+  },
+  "d21-delimited-partial-middle-proto2": {
+    "reason": "Fix: after a partial frame in delimited mode, the status stays Message incomplete",
+    "status": [
+      {
+        "fill": "yellow",
+        "shape": "dot",
+        "text": "Message incomplete"
+      }
+    ]
+  },
+  "d22-delimited-partial-first-proto2-array": {
+    "reason": "Fix: after a partial frame in delimited mode, the status stays Message incomplete",
+    "status": [
+      {
+        "fill": "yellow",
+        "shape": "dot",
+        "text": "Message incomplete"
+      }
+    ]
+  },
+  "e02-strict-string-enum-warn": {
+    "reason": "Fix: strict encode adds the reason from verify to the text, like Convert plain object",
+    "logged": [
+      {
+        "level": "warn",
+        "text": "Message is not valid under selected message type. color: enum value expected"
+      }
+    ]
+  },
+  "e03-strict-invalid-error": {
+    "reason": "Fix: strict encode adds the reason from verify to the text, like Convert plain object",
+    "caught": [
+      "Error: Message is not valid under selected message type. color: enum value expected"
+    ]
+  },
+  "e10-delimited-invalid-warn": {
+    "reason": "Fix: strict encode adds the reason from verify to the text, like Convert plain object",
+    "logged": [
+      {
+        "level": "warn",
+        "text": "Message at index 1 is not valid under selected message type. color: enum value expected"
+      }
+    ]
+  },
+  "e11-delimited-invalid-error": {
+    "reason": "Fix: strict encode adds the reason from verify to the text, like Convert plain object",
+    "caught": [
+      "Error: Message at index 1 is not valid under selected message type. color: enum value expected"
+    ]
+  },
+  "e19-proto2-missing-required-strict": {
+    "reason": "Fix: strict encode adds the reason from verify to the text, like Convert plain object",
+    "logged": [
+      {
+        "level": "warn",
+        "text": "Message is not valid under selected message type. name: string expected"
+      }
+    ]
+  },
+  "e30-payload-not-object": {
+    "reason": "Fix: strict encode adds the reason from verify to the text, like Convert plain object",
+    "logged": [
+      {
+        "level": "warn",
+        "text": "Message is not valid under selected message type. object expected"
+      }
+    ]
+  },
+  "l03-encode-string-enum-invalid": {
+    "reason": "Fix: strict encode adds the reason from verify to the text, like Convert plain object",
+    "logged": [
+      {
+        "level": "warn",
+        "text": "Message is not valid under selected message type. color: enum value expected"
+      }
+    ]
+  },
+  "e20-proto2-missing-required-fromobject": {
+    "reason": "Fix: Convert plain object reports a missing required field, and no longer encodes a default value for it",
+    "outputs": [],
+    "logged": [
+      {
+        "level": "warn",
+        "text": "Message is not valid under selected message type. name: string expected"
+      }
+    ],
+    "status": [
+      {
+        "fill": "yellow",
+        "shape": "dot",
+        "text": "Message invalid"
+      }
+    ]
+  },
+  "e21-proto2-missing-required-fromobject-error": {
+    "reason": "Fix: Convert plain object reports a missing required field, and no longer encodes a default value for it",
+    "outputs": [],
+    "caught": [
+      "Error: Message is not valid under selected message type. name: string expected"
+    ],
+    "catchFired": true,
+    "status": [
+      {
+        "fill": "red",
+        "shape": "dot",
+        "text": "Message invalid"
+      }
+    ]
+  },
+  "e32-strict-invalid-base64": {
+    "reason": "Fix: strict encode treats a bytes string that is not base64 as an invalid payload (it encoded empty bytes)",
+    "outputs": [],
+    "logged": [
+      {
+        "level": "warn",
+        "text": "Message is not valid under selected message type. data: invalid base64 string"
+      }
+    ],
+    "status": [
+      {
+        "fill": "yellow",
+        "shape": "dot",
+        "text": "Message invalid"
+      }
+    ]
+  },
+  "e33-strict-invalid-base64-base64url-mode": {
+    "reason": "Fix: strict encode treats a bytes string that is not base64 as an invalid payload (it encoded empty bytes)",
+    "outputs": [],
+    "logged": [
+      {
+        "level": "warn",
+        "text": "Message is not valid under selected message type. data: invalid base64 string"
+      }
+    ],
+    "status": [
+      {
+        "fill": "yellow",
+        "shape": "dot",
+        "text": "Message invalid"
+      }
+    ]
   }
 }

@@ -134,7 +134,7 @@ describe('protobuf encode node', function () {
 
       encodeNode.on('call:warn', function (call) {
         try {
-          assert.strictEqual(call.args[0], 'Message is not valid under selected message type.');
+          assert.strictEqual(call.args[0], 'Message is not valid under selected message type. object expected');
           done();
         }
         catch (error) {
