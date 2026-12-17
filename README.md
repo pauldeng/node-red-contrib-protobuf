@@ -55,7 +55,7 @@ This flow encodes an object and decodes it again.
 7. Open **decode**. Select the same **Proto file**. Set **Type** to `SensorReading`. Select **Done**.
 8. Select **Deploy**. Select the button of the inject node.
 
-The debug sidebar shows the bytes `0a 02 61 31 11 00 00 00 00 00 80 35 40 18 00` and then the object `{ deviceId: "a1", value: 21.5, active: false }`.
+The debug sidebar shows the encoded bytes, `[ 10, 2, 97, 49, 17, 0, … ]`, and the decoded object `{ deviceId: "a1", value: 21.5, active: false }`.
 
 To start from a finished flow, use **Menu > Import > Examples > @pauldeng/node-red-contrib-protobuf**. Each example has a comment node that explains it.
 
