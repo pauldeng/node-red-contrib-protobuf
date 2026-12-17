@@ -1,285 +1,91 @@
-const assert = require('node:assert');
-const fs = require('node:fs');
-const http = require('node:http');
-const os = require('node:os');
-const path = require('node:path');
-const { spawnSync } = require('node:child_process');
-const { once } = require('node:events');
-const express = require('express');
-const helper = require('node-red-node-test-helper');
-const RED = require('node-red');
+"use strict";
 
-helper.init(require.resolve('node-red'));
+// Runs inside the container that scripts/run-docker-tests.js starts (no network, the checkout is
+// mounted at /workspace). It packs the checkout, installs the tarball into a folder of its own
+// next to the dependencies of the checkout, and starts a real Node-RED there.
+const { after, before, describe, it } = require("node:test");
+const assert = require("node:assert/strict");
+const { execFile } = require("node:child_process");
+const fs = require("node:fs/promises");
+const os = require("node:os");
+const path = require("node:path");
+const { promisify } = require("node:util");
+const { startNodeRed } = require("../helpers/node-red.js");
 
-const packageName = '@pauldeng/node-red-contrib-protobuf';
-const packagedProtoPath = 'node_modules/@pauldeng/node-red-contrib-protobuf/examples/protos/proto3.proto';
+const run = promisify(execFile);
+const PACKAGE = "@pauldeng/node-red-contrib-protobuf";
+const PROTO = "node_modules/@pauldeng/node-red-contrib-protobuf/examples/protos/test_messages_proto3.proto";
+// The official sample HelloWorld: https://github.com/protocolbuffers/protobuf/blob/v37.0/conformance/binary_json_conformance_suite.cc#L2481
+const TYPE = "protobuf_test_messages.proto3.TestAllTypesProto3";
+const PAYLOAD = { optionalString: "Hello, World!" };
+const FLOW = [
+  { id: "tab", type: "tab", label: "docker smoke" },
+  { id: "pf", type: "protobuf-file", protopath: PROTO, watchFile: false },
+  { id: "in", type: "inject", z: "tab", props: [{ p: "payload", v: JSON.stringify(PAYLOAD), vt: "json" }], wires: [["enc"]] },
+  { id: "enc", type: "encode", z: "tab", protofile: "pf", protoType: TYPE, wires: [["dec"]] },
+  { id: "dec", type: "decode", z: "tab", protofile: "pf", protoType: TYPE, wires: [["out"]] },
+  { id: "out", type: "debug", z: "tab", complete: "payload", targetType: "msg", tosidebar: true, wires: [] },
+];
 
-async function listen (server) {
-    const listening = once(server, 'listening', { signal: globalThis.AbortSignal.timeout(3000) });
-    server.listen(0, '127.0.0.1');
-    await listening;
-    return server.address().port;
-}
-
-async function closeServer (server) {
-    const closed = once(server, 'close', { signal: globalThis.AbortSignal.timeout(3000) });
-    server.close();
-    await closed;
-}
-
-async function postJson (port, requestPath, body) {
-    const response = await globalThis.fetch(`http://127.0.0.1:${port}${requestPath}`, {
-        method: 'POST',
-        headers: {
-            'content-type': 'application/json'
-        },
-        body: JSON.stringify(body),
-        signal: globalThis.AbortSignal.timeout(3000)
-    });
-
-    return {
-        statusCode: response.status,
-        body: await response.json()
-    };
-}
-
-function run (command, args, options) {
-    const result = spawnSync(command, args, {
-        encoding: 'utf8',
-        ...options
-    });
-    if (result.error) {
-        throw result.error;
+describe("protobuf Docker integration", () => {
+  let work;
+  let nr;
+  let packed;
+  let installed;
+  before(async () => {
+    assert.equal(process.env.PROTOBUF_DOCKER_TEST, "1");
+    work = await fs.mkdtemp(path.join(os.tmpdir(), "nr-protobuf-package-"));
+    const consumer = path.join(work, "consumer");
+    installed = path.join(consumer, "node_modules", PACKAGE);
+    await fs.mkdir(path.dirname(installed), { recursive: true });
+    const { stdout } = await run("npm", ["pack", "/workspace", "--pack-destination", work, "--json"], { cwd: work });
+    // npm 12 gives an object keyed by package name; older versions give an array.
+    const info = Object.values(JSON.parse(stdout))[0];
+    packed = info.files.map((file) => file.path);
+    await run("tar", ["-xzf", path.join(work, info.filename), "-C", work]);
+    await fs.rename(path.join(work, "package"), installed);
+    const { dependencies } = JSON.parse(await fs.readFile(path.join(installed, "package.json"), "utf8"));
+    for (const name of Object.keys(dependencies)) {
+      await fs.symlink(path.join("/workspace", "node_modules", name), path.join(consumer, "node_modules", name), "dir");
     }
-    if (result.status !== 0) {
-        throw new Error(`${command} ${args.join(' ')} exited with ${result.status}\n${result.stderr || result.stdout}`);
+    nr = await startNodeRed({ consumerDir: consumer });
+  });
+  after(async () => {
+    try {
+      await nr?.stop();
+    } finally {
+      await fs.rm(work, { recursive: true, force: true });
     }
-    return result.stdout;
-}
+  });
 
-function symlinkDependency (consumerNodeModules, dependency) {
-    fs.symlinkSync(
-        path.join('/workspace', 'node_modules', dependency),
-        path.join(consumerNodeModules, dependency),
-        'dir'
-    );
-}
-
-function createPackagedInstall () {
-    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nr-protobuf-package-'));
-    const packDir = path.join(tempDir, 'pack');
-    const extractDir = path.join(tempDir, 'extract');
-    const consumerDir = path.join(tempDir, 'consumer');
-    const consumerNodeModules = path.join(consumerDir, 'node_modules');
-
-    fs.mkdirSync(packDir);
-    fs.mkdirSync(extractDir);
-    fs.mkdirSync(consumerNodeModules, { recursive: true });
-
-    const packOutput = run('npm', ['pack', '/workspace', '--pack-destination', packDir, '--json'], {
-        cwd: tempDir
-    });
-    const packInfo = JSON.parse(packOutput)[0];
-    const tarball = path.join(packDir, packInfo.filename);
-    run('tar', ['-xzf', tarball, '-C', extractDir]);
-
-    const installedDir = path.join(consumerNodeModules, packageName);
-    fs.mkdirSync(path.dirname(installedDir), { recursive: true });
-    fs.renameSync(path.join(extractDir, 'package'), installedDir);
-
-    const packageJson = JSON.parse(fs.readFileSync(path.join(installedDir, 'package.json'), 'utf8'));
-    Object.keys(packageJson.dependencies || {}).forEach(function (dependency) {
-        symlinkDependency(consumerNodeModules, dependency);
-    });
-
-    return {
-        tempDir,
-        consumerDir,
-        installedDir,
-        files: packInfo.files.map(file => file.path).sort(),
-        registerPackage: require(installedDir)
-    };
-}
-
-function flowUsingPackagedExample () {
-    return [
-        { id: 'flow1', type: 'tab', label: 'docker smoke' },
-        {
-            id: 'encode-node',
-            type: 'encode',
-            z: 'flow1',
-            protofile: 'proto-config',
-            protoType: 'TestType',
-            wires: [['decode-node']]
-        },
-        {
-            id: 'decode-node',
-            type: 'decode',
-            z: 'flow1',
-            protofile: 'proto-config',
-            protoType: 'TestType',
-            wires: [['helper-node']]
-        },
-        {
-            id: 'helper-node',
-            type: 'helper',
-            z: 'flow1',
-            wires: []
-        },
-        {
-            id: 'proto-config',
-            type: 'protobuf-file',
-            z: '',
-            protopath: packagedProtoPath,
-            watchFile: false
-        }
-    ];
-}
-
-describe('protobuf Docker integration', function () {
-    this.timeout(15000);
-
-    let server;
-    let userDir;
-    let packaged;
-    let originalCwd;
-    let redStarted = false;
-    let helperLoaded = false;
-
-    before(async function () {
-        assert.strictEqual(process.env.PROTOBUF_DOCKER_TEST, '1');
-
-        originalCwd = process.cwd();
-        packaged = createPackagedInstall();
-        process.chdir(packaged.consumerDir);
-    });
-
-    afterEach(async function () {
-        if (helperLoaded) {
-            await helper.unload();
-            helperLoaded = false;
-        }
-    });
-
-    after(async function () {
-        try {
-            if (redStarted) {
-                await RED.stop();
-            }
-        }
-        finally {
-            if (server && server.listening) {
-                await closeServer(server);
-            }
-            if (userDir) {
-                fs.rmSync(userDir, { recursive: true, force: true });
-            }
-            if (packaged) {
-                fs.rmSync(packaged.tempDir, { recursive: true, force: true });
-            }
-            if (originalCwd) {
-                process.chdir(originalCwd);
-            }
-        }
-    });
-
-    async function startEmbeddedServer () {
-        const app = express();
-        const registeredTypes = [];
-        const registeredLibraries = [];
-        userDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nr-protobuf-'));
-        server = http.createServer(app);
-
-        RED.init(server, {
-            userDir: userDir,
-            flowFile: 'flows.json',
-            credentialSecret: 'test',
-            logging: { console: { level: 'off' } },
-            httpAdminRoot: '/',
-            httpNodeRoot: false,
-            disableEditor: true
-        });
-
-        const registerType = RED.nodes.registerType;
-        RED.nodes.registerType = function (type, constructor, opts) {
-            registeredTypes.push(type);
-            return registerType.call(RED.nodes, type, constructor, opts);
-        };
-        packaged.registerPackage({
-            nodes: RED.nodes,
-            httpAdmin: RED.httpAdmin,
-            auth: RED.auth,
-            library: {
-                register: function (type) {
-                    registeredLibraries.push(type);
-                }
-            },
-            util: RED.util
-        });
-        RED.nodes.registerType = registerType;
-
-        app.use('/', RED.httpAdmin);
-        await listen(server);
-        await RED.start();
-        redStarted = true;
-
-        assert.deepStrictEqual(registeredTypes, ['protobuf-file', 'encode', 'decode']);
-        assert.deepStrictEqual(registeredLibraries, ['protobuf']);
+  it("packs the files needed by Node-RED and the shipped examples", () => {
+    for (const file of [
+      "package.json", "src/index.js", "src/nodes/protofile.js", "src/nodes/protofile.html", "src/nodes/encode.js", "src/nodes/encode.html",
+      "src/nodes/decode.js", "src/nodes/decode.html", "examples/04 proto3 round trip.json", "examples/protos/test_messages_proto3.proto", "examples/protos/LICENSE", "README.md", "CHANGELOG.md", "LICENSE",
+    ]) {
+      assert.ok(packed.includes(file), `${file} is missing from npm pack output`);
     }
+    // The main entry of the tarball loads, with the dependencies of the checkout.
+    assert.equal(typeof require(installed), "function");
+  });
 
-    it('packs the files needed by Node-RED and the shipped examples', function () {
-        [
-            'package.json',
-            'src/index.js',
-            'src/nodes/protofile.js',
-            'src/nodes/protofile.html',
-            'src/nodes/encode.js',
-            'src/nodes/encode.html',
-            'src/nodes/decode.js',
-            'src/nodes/decode.html',
-            'examples/04 proto3 round trip.json',
-            'examples/protos/proto3.proto',
-            'README.md',
-            'CHANGELOG.md',
-            'LICENSE'
-        ].forEach(function (file) {
-            assert.ok(packaged.files.includes(file), `${file} is missing from npm pack output`);
-        });
+  it("registers the node types and the library from the package", async () => {
+    const sets = (await nr.api("GET", "/nodes", undefined, { accept: "application/json" })).filter((set) => set.module === PACKAGE);
+    assert.deepEqual(sets.flatMap((set) => set.types).sort(), ["decode", "encode", "protobuf-file"]);
+    assert.deepEqual(await nr.api("GET", "/library/local/protobuf"), []); // 400 if the type is not registered
+  });
 
-        assert.strictEqual(typeof packaged.registerPackage, 'function');
-        assert.ok(fs.existsSync(path.join(packaged.installedDir, 'examples', 'protos', 'proto3.proto')));
-    });
+  it("runs an encode and decode flow against a packaged example proto path", async () => {
+    await nr.deploy(FLOW);
+    const start = nr.mark();
+    await nr.inject("in");
+    const { data } = await nr.waitFor("debug", (d) => d.id === "out", { after: start });
+    assert.deepEqual(data.msg, PAYLOAD);
+  });
 
-    it('runs an encode/decode flow against a packaged example proto path', async function () {
-        const payload = {
-            timestamp: 1533295590569,
-            foo: 1.5,
-            bar: true,
-            test: 'Docker packaged flow',
-            noMoreSnakeCase: true
-        };
-
-        helperLoaded = true;
-        await helper.load(packaged.registerPackage, flowUsingPackagedExample());
-
-        const encodeNode = helper.getNode('encode-node');
-        const input = once(helper.getNode('helper-node'), 'input', {
-            signal: globalThis.AbortSignal.timeout(3000)
-        });
-        encodeNode.receive({ payload });
-
-        const [msg] = await input;
-        assert.deepStrictEqual(msg.payload, payload);
-    });
-
-    it('serves the protobuf-file types endpoint over HTTP from the package entrypoint', async function () {
-        await startEmbeddedServer();
-
-        const res = await postJson(server.address().port, '/protobuf-file/types', {
-            protopath: packagedProtoPath
-        });
-
-        assert.strictEqual(res.statusCode, 200);
-        assert.deepStrictEqual(res.body, { ok: true, types: ['TestType'] });
-    });
+  it("serves the protobuf-file types route over HTTP from the package", async () => {
+    const { ok, types } = await nr.api("POST", "/protobuf-file/types", { protopath: PROTO });
+    assert.equal(ok, true);
+    assert.ok(types.includes(TYPE));
+  });
 });

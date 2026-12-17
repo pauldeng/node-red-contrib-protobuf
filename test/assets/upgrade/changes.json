@@ -1,0 +1,290 @@
+{
+  "d20-delimited-truncated": {
+    "reason": "protobufjs 8.8.0 #2420 (decode respects declared lengths) and 8.8.1 #2439 (length prefixes) change the error text; the decode node now reads the frame length with reader.size() and says that the message is truncated",
+    "caught": [
+      "Error: Wire format is invalid: truncated message: index out of range: 11 + 9 > 18"
+    ]
+  },
+  "d27-invalid-wire": {
+    "reason": "protobufjs 8.8.0 #2420 (decode respects declared lengths): the error text changed, and the decode node says that the message is truncated",
+    "caught": [
+      "Error: Wire format is invalid: truncated message: index out of range: 3 + 1 > 3"
+    ]
+  },
+  "l06-decode-invalid-wire": {
+    "reason": "protobufjs 8.8.0 #2420 (decode respects declared lengths): the error text changed, and the decode node says that the message is truncated",
+    "caught": [
+      "Error: Wire format is invalid: truncated message: index out of range: 3 + 1 > 3"
+    ]
+  },
+  "d25-nested-missing-required-inline": {
+    "reason": "Decode fix: A missing nested field is now an error, not the inner message sent as the outer type",
+    "outputs": [],
+    "caught": [
+      "Error: Required field is missing in a nested or recursive message: missing required 't'"
+    ],
+    "catchFired": true,
+    "logged": [],
+    "status": [
+      {
+        "fill": "red",
+        "shape": "dot",
+        "text": "Required field missing"
+      }
+    ]
+  },
+  "d39-defaults-nan-inf-json-off": {
+    "reason": "protobufjs 8.7.1 #2375 (bytes default as base64), 8.7.2 #2393 (inf and nan defaults), 8.8.1 #2426 (string escape)",
+    "outputs": [
+      {
+        "payload": {
+          "up": {
+            "$number": "Infinity"
+          },
+          "nan": {
+            "$number": "NaN"
+          },
+          "down": {
+            "$number": "-Infinity"
+          },
+          "moo": "bW9v",
+          "esc": "A"
+        },
+        "props": {
+          "protobufType": "DefaultsType"
+        }
+      }
+    ]
+  },
+  "d40-defaults-nan-inf-json-on": {
+    "reason": "protobufjs 8.7.1 #2375 (bytes default as base64), 8.7.2 #2393 (inf and nan defaults), 8.8.1 #2426 (string escape)",
+    "outputs": [
+      {
+        "payload": {
+          "up": "Infinity",
+          "nan": "NaN",
+          "down": "-Infinity",
+          "moo": "bW9v",
+          "esc": "A"
+        },
+        "props": {
+          "protobufType": "DefaultsType"
+        }
+      }
+    ]
+  },
+  "d41-defaults-bytes-base64url": {
+    "reason": "protobufjs 8.7.1 #2375 (bytes default as base64), 8.7.2 #2393 (inf and nan defaults), 8.8.1 #2426 (string escape)",
+    "outputs": [
+      {
+        "payload": {
+          "up": "Infinity",
+          "nan": "NaN",
+          "down": "-Infinity",
+          "moo": "bW9v",
+          "esc": "A"
+        },
+        "props": {
+          "protobufType": "DefaultsType"
+        }
+      }
+    ]
+  },
+  "d43-enum-alias-json-descriptor": {
+    "reason": "protobufjs 8.7.2 #2389 (first enum alias wins for JSON descriptors)",
+    "outputs": [
+      {
+        "payload": {
+          "value": "FIRST"
+        },
+        "props": {
+          "protobufType": "AliasType"
+        }
+      }
+    ]
+  },
+  "e23-empty-type": {
+    "reason": "Fix: an empty message type counts as absent in both nodes",
+    "caught": [
+      "Error: No protobuf type supplied!"
+    ],
+    "catchFired": true,
+    "logged": [],
+    "status": [
+      {
+        "fill": "red",
+        "shape": "dot",
+        "text": "Protobuf type missing"
+      }
+    ]
+  },
+  "d30-empty-type": {
+    "reason": "Fix: an empty message type counts as absent in both nodes",
+    "caught": [
+      "Error: No protobuf type supplied!"
+    ],
+    "status": [
+      {
+        "fill": "red",
+        "shape": "dot",
+        "text": "Protobuf type missing"
+      }
+    ]
+  },
+  "d29-delimited-payload-string-not-buffer": {
+    "reason": "Fix: a delimited payload that is not a Buffer is reported as an invalid wire format, like the plain decode",
+    "caught": [
+      "Error: Wire format is invalid: illegal buffer"
+    ],
+    "status": [
+      {
+        "fill": "red",
+        "shape": "dot",
+        "text": "Wire format invalid"
+      }
+    ]
+  },
+  "d21-delimited-partial-middle-proto2": {
+    "reason": "Fix: after a partial frame in delimited mode, the status stays Message incomplete",
+    "status": [
+      {
+        "fill": "yellow",
+        "shape": "dot",
+        "text": "Message incomplete"
+      }
+    ]
+  },
+  "d22-delimited-partial-first-proto2-array": {
+    "reason": "Fix: after a partial frame in delimited mode, the status stays Message incomplete",
+    "status": [
+      {
+        "fill": "yellow",
+        "shape": "dot",
+        "text": "Message incomplete"
+      }
+    ]
+  },
+  "e02-strict-string-enum-warn": {
+    "reason": "Fix: strict encode adds the reason from verify to the text, like Convert plain object",
+    "logged": [
+      {
+        "level": "warn",
+        "text": "Message is not valid under selected message type. color: enum value expected"
+      }
+    ]
+  },
+  "e03-strict-invalid-error": {
+    "reason": "Fix: strict encode adds the reason from verify to the text, like Convert plain object",
+    "caught": [
+      "Error: Message is not valid under selected message type. color: enum value expected"
+    ]
+  },
+  "e10-delimited-invalid-warn": {
+    "reason": "Fix: strict encode adds the reason from verify to the text, like Convert plain object",
+    "logged": [
+      {
+        "level": "warn",
+        "text": "Message at index 1 is not valid under selected message type. color: enum value expected"
+      }
+    ]
+  },
+  "e11-delimited-invalid-error": {
+    "reason": "Fix: strict encode adds the reason from verify to the text, like Convert plain object",
+    "caught": [
+      "Error: Message at index 1 is not valid under selected message type. color: enum value expected"
+    ]
+  },
+  "e19-proto2-missing-required-strict": {
+    "reason": "Fix: strict encode adds the reason from verify to the text, like Convert plain object",
+    "logged": [
+      {
+        "level": "warn",
+        "text": "Message is not valid under selected message type. name: string expected"
+      }
+    ]
+  },
+  "e30-payload-not-object": {
+    "reason": "Fix: strict encode adds the reason from verify to the text, like Convert plain object",
+    "logged": [
+      {
+        "level": "warn",
+        "text": "Message is not valid under selected message type. object expected"
+      }
+    ]
+  },
+  "l03-encode-string-enum-invalid": {
+    "reason": "Fix: strict encode adds the reason from verify to the text, like Convert plain object",
+    "logged": [
+      {
+        "level": "warn",
+        "text": "Message is not valid under selected message type. color: enum value expected"
+      }
+    ]
+  },
+  "e20-proto2-missing-required-fromobject": {
+    "reason": "Fix: Convert plain object reports a missing required field, and no longer encodes a default value for it",
+    "outputs": [],
+    "logged": [
+      {
+        "level": "warn",
+        "text": "Message is not valid under selected message type. name: string expected"
+      }
+    ],
+    "status": [
+      {
+        "fill": "yellow",
+        "shape": "dot",
+        "text": "Message invalid"
+      }
+    ]
+  },
+  "e21-proto2-missing-required-fromobject-error": {
+    "reason": "Fix: Convert plain object reports a missing required field, and no longer encodes a default value for it",
+    "outputs": [],
+    "caught": [
+      "Error: Message is not valid under selected message type. name: string expected"
+    ],
+    "catchFired": true,
+    "status": [
+      {
+        "fill": "red",
+        "shape": "dot",
+        "text": "Message invalid"
+      }
+    ]
+  },
+  "e32-strict-invalid-base64": {
+    "reason": "Fix: strict encode treats a bytes string that is not base64 as an invalid payload (it encoded empty bytes)",
+    "outputs": [],
+    "logged": [
+      {
+        "level": "warn",
+        "text": "Message is not valid under selected message type. data: invalid base64 string"
+      }
+    ],
+    "status": [
+      {
+        "fill": "yellow",
+        "shape": "dot",
+        "text": "Message invalid"
+      }
+    ]
+  },
+  "e33-strict-invalid-base64-base64url-mode": {
+    "reason": "Fix: strict encode treats a bytes string that is not base64 as an invalid payload (it encoded empty bytes)",
+    "outputs": [],
+    "logged": [
+      {
+        "level": "warn",
+        "text": "Message is not valid under selected message type. data: invalid base64 string"
+      }
+    ],
+    "status": [
+      {
+        "fill": "yellow",
+        "shape": "dot",
+        "text": "Message invalid"
+      }
+    ]
+  }
+}

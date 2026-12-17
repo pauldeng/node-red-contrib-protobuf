@@ -1,0 +1,71 @@
+[
+    {
+        "id": "formats-comment",
+        "type": "comment",
+        "name": "ProtoJSON in, Text Format out",
+        "info": "The encode node reads a ProtoJSON payload. The decode node writes the message as Text Format, a string that people can read: `optional_int64: 9223372036854775807`.\n\nProtoJSON is the standard JSON form of a message. The payload is an object or JSON text. A 64-bit integer is a string, because a JSON number loses its low digits above 2^53.\n\nTo try other formats:\n\n- In the encode node, set **Input** to **Text Format**. The payload must then be a string.\n- In the decode node, set **Output format** to **ProtoJSON** to get an object, or to **JavaScript object** to get an object with the object options.\n\nAn unknown field or a bad value makes the payload invalid. The encode node then warns and sends nothing.\n\nThe schema and the payload are from the official tests of the protobuf project, version 37.0:\n\n- Schema: https://github.com/protocolbuffers/protobuf/blob/v37.0/src/google/protobuf/test_messages_proto3.proto\n- Sample Int64FieldMaxValue: https://github.com/protocolbuffers/protobuf/blob/v37.0/conformance/binary_json_conformance_suite.cc#L2885\n\nThe protobuf-file node uses this path:\n\n    node_modules/@pauldeng/node-red-contrib-protobuf/examples/protos/test_messages_proto3.proto\n\nThe path works when Node-RED runs in your user directory, for example `~/.node-red`. If the file does not load, open the protobuf-file node and enter the absolute path.",
+        "x": 250,
+        "y": 60,
+        "wires": []
+    },
+    {
+        "id": "formats-inject",
+        "type": "inject",
+        "name": "send Int64FieldMaxValue",
+        "props": [
+            { "p": "payload", "v": "{\"optionalInt64\":\"9223372036854775807\"}", "vt": "json" },
+            { "p": "topic", "v": "", "vt": "str" }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "x": 230,
+        "y": 140,
+        "wires": [["formats-encode"]]
+    },
+    {
+        "id": "formats-encode",
+        "type": "encode",
+        "name": "",
+        "protofile": "formats-protofile",
+        "protoType": "protobuf_test_messages.proto3.TestAllTypesProto3",
+        "inputConversion": "protojson",
+        "x": 460,
+        "y": 140,
+        "wires": [["formats-decode"]]
+    },
+    {
+        "id": "formats-decode",
+        "type": "decode",
+        "name": "",
+        "protofile": "formats-protofile",
+        "protoType": "protobuf_test_messages.proto3.TestAllTypesProto3",
+        "outputFormat": "textformat",
+        "x": 650,
+        "y": 140,
+        "wires": [["formats-debug"]]
+    },
+    {
+        "id": "formats-debug",
+        "type": "debug",
+        "name": "Text Format",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "x": 850,
+        "y": 140,
+        "wires": []
+    },
+    {
+        "id": "formats-protofile",
+        "type": "protobuf-file",
+        "protopath": "node_modules/@pauldeng/node-red-contrib-protobuf/examples/protos/test_messages_proto3.proto",
+        "watchFile": false,
+        "keepCase": false
+    }
+]

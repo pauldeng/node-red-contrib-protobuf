@@ -1,0 +1,96 @@
+[
+    {
+        "id": "edition2026-trip-comment",
+        "type": "comment",
+        "name": "Protobuf Editions: edition 2026",
+        "info": "This flow encodes three messages of a schema with `edition = \"2026\"` into one delimited buffer, and decodes them again. Each message is one debug entry.\n\nThe schema gives its enum values a name for ProtoJSON: `[(pb.enumvalue.json).string = \"customBar\"]`. ProtoJSON input accepts this name and the name in the schema. ProtoJSON output always has the name for ProtoJSON.\n\nEdition 2026 has the same wire format as edition 2024. By default, protoc 36 and newer also check the visibility of symbols, the style of names, and size limits. The protobuf-file node does not check these rules, so use protoc to check a schema.\n\nGuide: https://protobuf.dev/programming-guides/editions/\n\nThe schema and the payload are from the official tests of the protobuf project, version 37.0:\n\n- Schema: https://github.com/protocolbuffers/protobuf/blob/v37.0/conformance/test_protos/test_messages_edition2026.proto\n- Sample EnumValueCustomJsonName: https://github.com/protocolbuffers/protobuf/blob/v37.0/conformance/binary_json_conformance_suite.cc#L433\n- Sample RepeatedEnumValueCustomJsonName: https://github.com/protocolbuffers/protobuf/blob/v37.0/conformance/binary_json_conformance_suite.cc#L446\n- Sample MapEnumValueCustomJsonName: https://github.com/protocolbuffers/protobuf/blob/v37.0/conformance/binary_json_conformance_suite.cc#L454\n\nThe protobuf-file node uses this path:\n\n    node_modules/@pauldeng/node-red-contrib-protobuf/examples/protos/test_messages_edition2026.proto\n\nThe path works when Node-RED runs in your user directory, for example `~/.node-red`. If the file does not load, open the protobuf-file node and enter the absolute path.",
+        "x": 250,
+        "y": 60,
+        "wires": []
+    },
+    {
+        "id": "edition2026-trip-inject",
+        "type": "inject",
+        "name": "send three samples",
+        "props": [
+            {
+                "p": "payload",
+                "v": "[{\"optionalForeignEnum\":\"customBar\"},{\"repeatedForeignEnum\":[\"customBar\",\"FOREIGN_ENUM_EDITION2026_BAZ\",\"customBaz\"]},{\"mapStringForeignEnum\":{\"a\":\"customBar\",\"b\":\"FOREIGN_ENUM_EDITION2026_BAZ\"}}]",
+                "vt": "json"
+            },
+            {
+                "p": "topic",
+                "v": "",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "x": 250,
+        "y": 140,
+        "wires": [
+            [
+                "edition2026-trip-encode"
+            ]
+        ]
+    },
+    {
+        "id": "edition2026-trip-encode",
+        "type": "encode",
+        "name": "",
+        "protofile": "edition2026-trip-protofile",
+        "protoType": "protobuf_test_messages.editions.TestAllTypesEdition2026",
+        "delimited": true,
+        "inputConversion": "protojson",
+        "x": 540,
+        "y": 140,
+        "wires": [
+            [
+                "edition2026-trip-decode"
+            ]
+        ]
+    },
+    {
+        "id": "edition2026-trip-decode",
+        "type": "decode",
+        "name": "",
+        "protofile": "edition2026-trip-protofile",
+        "protoType": "protobuf_test_messages.editions.TestAllTypesEdition2026",
+        "delimited": true,
+        "delimitedOutput": "messages",
+        "outputFormat": "protojson",
+        "x": 730,
+        "y": 140,
+        "wires": [
+            [
+                "edition2026-trip-debug"
+            ]
+        ]
+    },
+    {
+        "id": "edition2026-trip-debug",
+        "type": "debug",
+        "name": "decoded object",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 930,
+        "y": 140,
+        "wires": []
+    },
+    {
+        "id": "edition2026-trip-protofile",
+        "type": "protobuf-file",
+        "protopath": "node_modules/@pauldeng/node-red-contrib-protobuf/examples/protos/test_messages_edition2026.proto",
+        "watchFile": false,
+        "keepCase": false
+    }
+]

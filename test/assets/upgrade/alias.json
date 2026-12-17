@@ -1,0 +1,22 @@
+{
+  "nested": {
+    "Alias": {
+      "options": {
+        "allow_alias": true
+      },
+      "values": {
+        "ZERO": 0,
+        "FIRST": 1,
+        "SECOND": 1
+      }
+    },
+    "AliasType": {
+      "fields": {
+        "value": {
+          "type": "Alias",
+          "id": 1
+        }
+      }
+    }
+  }
+}

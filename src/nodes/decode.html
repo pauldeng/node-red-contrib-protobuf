@@ -4,7 +4,7 @@
         color: '#FDD0A2',
         defaults: {
             name: { value: "" },
-            protofile: { value: "", type: "protobuf-file", required: true, label: "Proto file" },
+            protofile: { value: "", type: "protobuf-file", required: true, label: "Schema" },
             protoType: { value: "", required: false },
             delimited: { value: false },
             delimitedOutput: { value: "messages" },
@@ -16,117 +16,184 @@
             decodeObjects: { value: false },
             decodeOneofs: { value: false },
             decodeJson: { value: false },
+            // For a new node. A flow of version 2 has no value, and then the node uses "object".
+            outputFormat: { value: "protojson" },
+            dropHostile: { value: true },
         },
         inputs: 1,
         outputs: 1,
         icon: "font-awesome/fa-expand",
         inputLabels: "protobuf buffer",
-        outputLabels: "object",
+        outputLabels: "message",
         label: function() {
             return this.name || "decode";
         },
         oneditprepare: function() {
-            var delimitedCheckbox = $("#node-input-delimited");
-            var outputRow = $("#node-input-delimitedOutput-row");
-            var toggleOutputRow = function() {
-                outputRow.toggle(delimitedCheckbox.is(":checked"));
-            };
-            delimitedCheckbox.on("change", toggleOutputRow);
-            toggleOutputRow();
-            [
-                ["delimitedOutput", "messages"],
-                ["enumsType", "String"],
-                ["longsType", "String"],
-                ["bytesType", "String"]
-            ].forEach(function(option) {
-                var input = $("#node-input-" + option[0]);
-                if (input.val() === null || input.val() === "") {
-                    input.val(option[1]);
+            // A saved value that no option has (an old flow) shows the first option, which is the default.
+            $("#node-input-details select, #node-input-outputFormat, #node-input-delimitedOutput").each(function() {
+                if (this.selectedIndex === -1) {
+                    this.selectedIndex = 0;
                 }
             });
+            // An old flow has no value, and then the protection is on.
+            $("#node-input-dropHostile").prop("checked", this.dropHostile !== false);
+            // Suggest the types of the selected schema. A failure is silent, because free text works.
+            var select = $("#node-input-protofile");
+            var list = $("#node-input-protoType-list");
+            var latest = 0;
+            select.on("change", async function() {
+                var call = ++latest;
+                list.empty();
+                var schema = RED.nodes.node(select.val());
+                var types = [];
+                if (schema) {
+                    try {
+                        var reply = await $.ajax({
+                            method: "POST",
+                            url: "protobuf-file/types",
+                            contentType: "application/json",
+                            data: JSON.stringify({
+                                sourceType: schema.sourceType,
+                                protopath: schema.protopath,
+                                protocontent: schema.protocontent,
+                                keepCase: schema.keepCase
+                            })
+                        });
+                        types = reply.ok ? reply.types : [];
+                    }
+                    catch (error) {
+                        // Silent: the user can still type any name.
+                    }
+                }
+                if (call === latest) {
+                    list.empty().append(types.map(function(type) { return $("<option>").val(type); }));
+                }
+            });
+            $("#node-input-delimited").on("change", function() {
+                $("#node-input-delimitedOutput-row").toggle(this.checked);
+            });
+            // The object options are closed when all have their default value. The title counts the others.
+            var defaults = this._def.defaults;
+            var options = $("#node-input-details select, #node-input-details input");
+            var details = $("#node-input-details");
+            var format = $("#node-input-outputFormat");
+            var opened = false;
+            var refresh = function() {
+                var changed = options.filter(function() {
+                    var value = this.type === "checkbox" ? this.checked : this.value;
+                    return value !== defaults[this.id.replace("node-input-", "")].value;
+                }).length;
+                $("#node-input-details-title").text("Object options" + (changed ? " (" + changed + " changed)" : ""));
+                if (!opened) {
+                    opened = true;
+                    details.prop("open", changed > 0);
+                }
+                // Defaults already adds the empty arrays and objects.
+                $("#node-input-decodeArrays, #node-input-decodeObjects").prop("disabled", $("#node-input-decodeDefaults").prop("checked"));
+                details.toggle(format.val() === "object");
+            };
+            options.add(format).on("change", refresh);
         }
     });
 </script>
 
+<style>
+    .protobuf-dialog .form-row > label { width: 120px; }
+    .protobuf-dialog .form-row > input[type=text],
+    .protobuf-dialog .form-row > select { width: calc(100% - 125px); }
+    .protobuf-dialog .form-row > input[type=checkbox] { width: auto; vertical-align: top; }
+    .protobuf-dialog .protobuf-note { margin-left: 4px; font-size: 12px; color: var(--red-ui-secondary-text-color); }
+    .protobuf-dialog .protobuf-hint { margin: -6px 0 12px 125px; font-size: 12px; color: var(--red-ui-secondary-text-color); }
+    .protobuf-dialog summary { cursor: pointer; margin-bottom: 12px; }
+</style>
+
 <script type="text/html" data-template-name="decode">
-    <div class="form-row">
-        <label for="node-input-name"><i class="fa fa-tag"></i> Name</label>
-        <input type="text" id="node-input-name" placeholder="Optional display name">
-    </div>
-    <div class="form-row">
-        <label for="node-input-protofile"><i class="fa fa-file-code-o"></i> Proto file</label>
-        <input type="text" id="node-input-protofile">
-    </div>
-    <div class="form-row">
-        <label for="node-input-protoType"><i class="fa fa-cube"></i> Type</label>
-        <input type="text" id="node-input-protoType" placeholder="Example: package.Message">
-    </div>
-    <div class="form-tips" id="node-input-protobuf-type-tip">
-        When <code>msg.protobufType</code> is set, the value overrides this field.
-    </div>
-    <div class="form-row">
-        <label for="node-input-delimited"><i class="fa fa-list-ol"></i> Delimited</label>
-        <input type="checkbox" id="node-input-delimited" style="display: inline-block; width: auto; vertical-align: top;">
-        <span>Read length-prefixed messages (stream framing)</span>
-    </div>
-    <div class="form-row" id="node-input-delimitedOutput-row">
-        <label for="node-input-delimitedOutput"><i class="fa fa-sign-out"></i> Output</label>
-        <select id="node-input-delimitedOutput" style="width: 70%;">
-            <option value="messages">One message per decoded item</option>
-            <option value="array">Single message with array payload</option>
-        </select>
-    </div>
-    <hr>
-    <div class="form-row"><b>Output options</b></div>
-    <div class="form-row" style="display: flex; align-items: center;">
-        <label for="node-input-enumsType" style="width: 125px; flex: 0 0 125px; white-space: nowrap;"><i class="fa fa-list"></i> Enums</label>
-        <select id="node-input-enumsType" style="width: 260px;">
-            <option value="String">String (name)</option>
-            <option value="Number">Number (value)</option>
-        </select>
-    </div>
-    <div class="form-row" style="display: flex; align-items: center;">
-        <label for="node-input-longsType" style="width: 125px; flex: 0 0 125px; white-space: nowrap;"><i class="fa fa-hashtag"></i> Longs</label>
-        <select id="node-input-longsType" style="width: 260px;">
-            <option value="String">String</option>
-            <option value="Number">Number</option>
-            <option value="BigInt">BigInt</option>
-            <option value="Long">Long object</option>
-        </select>
-    </div>
-    <div class="form-row" style="display: flex; align-items: center;">
-        <label for="node-input-bytesType" style="width: 125px; flex: 0 0 125px; white-space: nowrap;"><i class="fa fa-file-o"></i> Bytes</label>
-        <select id="node-input-bytesType" style="width: 260px;">
-            <option value="String">String (base64)</option>
-            <option value="Base64Url">String (base64url)</option>
-            <option value="Array">Array</option>
-            <option value="Buffer">Buffer</option>
-        </select>
-    </div>
-    <div class="form-row" style="display: flex; align-items: center;">
-        <label for="node-input-decodeDefaults" style="width: 125px; flex: 0 0 125px; white-space: nowrap;"><i class="fa fa-asterisk"></i> Defaults</label>
-        <input type="checkbox" id="node-input-decodeDefaults" style="display: inline-block; width: auto; margin: 0 8px 0 0;">
-        <span>Include unset fields with their default values</span>
-    </div>
-    <div class="form-row" style="display: flex; align-items: center;">
-        <label for="node-input-decodeArrays" style="width: 125px; flex: 0 0 125px; white-space: nowrap;"><i class="fa fa-list-ul"></i> Empty arrays</label>
-        <input type="checkbox" id="node-input-decodeArrays" style="display: inline-block; width: auto; margin: 0 8px 0 0;">
-        <span>Include empty repeated fields as <code>[]</code></span>
-    </div>
-    <div class="form-row" style="display: flex; align-items: center;">
-        <label for="node-input-decodeObjects" style="width: 125px; flex: 0 0 125px; white-space: nowrap;"><i class="fa fa-th"></i> Empty objects</label>
-        <input type="checkbox" id="node-input-decodeObjects" style="display: inline-block; width: auto; margin: 0 8px 0 0;">
-        <span>Include empty map fields as <code>{}</code></span>
-    </div>
-    <div class="form-row" style="display: flex; align-items: center;">
-        <label for="node-input-decodeOneofs" style="width: 125px; flex: 0 0 125px; white-space: nowrap;"><i class="fa fa-code-fork"></i> Virtual oneofs</label>
-        <input type="checkbox" id="node-input-decodeOneofs" style="display: inline-block; width: auto; margin: 0 8px 0 0;">
-        <span>Add a property naming the set oneof field</span>
-    </div>
-    <div class="form-row" style="display: flex; align-items: center;">
-        <label for="node-input-decodeJson" style="width: 125px; flex: 0 0 125px; white-space: nowrap;"><i class="fa fa-shield"></i> JSON floats</label>
-        <input type="checkbox" id="node-input-decodeJson" style="display: inline-block; width: auto; margin: 0 8px 0 0;">
-        <span>Convert NaN and Infinity to strings</span>
+    <div class="protobuf-dialog">
+        <div class="form-row">
+            <label for="node-input-name">Name</label>
+            <input type="text" id="node-input-name" placeholder="Optional">
+        </div>
+        <div class="form-row">
+            <label for="node-input-protofile">Schema</label>
+            <input type="text" id="node-input-protofile">
+        </div>
+        <div class="form-row">
+            <label for="node-input-protoType">Type</label>
+            <input type="text" id="node-input-protoType" list="node-input-protoType-list" autocomplete="off" placeholder="package.Message">
+            <datalist id="node-input-protoType-list"></datalist>
+        </div>
+        <div class="protobuf-hint">Required, unless msg.protobufType supplies the type.</div>
+        <div class="form-row">
+            <label for="node-input-delimited">Delimited</label>
+            <input type="checkbox" id="node-input-delimited"> <span class="protobuf-note">Each message has its length before it</span>
+        </div>
+        <div class="form-row" id="node-input-delimitedOutput-row">
+            <label for="node-input-delimitedOutput">Delimited output</label>
+            <select id="node-input-delimitedOutput">
+                <option value="messages">One message per item</option>
+                <option value="array">One message with an array</option>
+            </select>
+        </div>
+        <div class="form-row">
+            <label for="node-input-outputFormat">Output format</label>
+            <select id="node-input-outputFormat">
+                <option value="object">JavaScript object</option>
+                <option value="protojson">ProtoJSON</option>
+                <option value="textformat">Text Format (string)</option>
+            </select>
+        </div>
+        <div class="form-row">
+            <label for="node-input-dropHostile">Protection</label>
+            <input type="checkbox" id="node-input-dropHostile"> <span class="protobuf-note">Drop hostile buffers</span>
+        </div>
+        <details id="node-input-details">
+            <summary id="node-input-details-title">Object options</summary>
+            <div class="form-row">
+                <label for="node-input-enumsType">Enums</label>
+                <select id="node-input-enumsType">
+                    <option value="String">String (name)</option>
+                    <option value="Number">Number (value)</option>
+                </select>
+            </div>
+            <div class="form-row">
+                <label for="node-input-longsType">Longs</label>
+                <select id="node-input-longsType">
+                    <option value="String">String</option>
+                    <option value="Number">Number</option>
+                    <option value="BigInt">BigInt</option>
+                    <option value="Long">Long object</option>
+                </select>
+            </div>
+            <div class="form-row">
+                <label for="node-input-bytesType">Bytes</label>
+                <select id="node-input-bytesType">
+                    <option value="String">String (base64)</option>
+                    <option value="Base64Url">String (base64url)</option>
+                    <option value="Array">Array</option>
+                    <option value="Buffer">Buffer</option>
+                </select>
+            </div>
+            <div class="form-row">
+                <label for="node-input-decodeDefaults" title="Add unset fields with their default values">Defaults</label>
+                <input type="checkbox" id="node-input-decodeDefaults"> <span class="protobuf-note">Include fields that are not set, empty lists, and empty maps</span>
+            </div>
+            <div class="form-row">
+                <label for="node-input-decodeArrays" title="Add unset repeated fields as []">Empty arrays</label>
+                <input type="checkbox" id="node-input-decodeArrays"> <span class="protobuf-note">Include empty lists as <code>[]</code></span>
+            </div>
+            <div class="form-row">
+                <label for="node-input-decodeObjects" title="Add unset map fields as {}">Empty objects</label>
+                <input type="checkbox" id="node-input-decodeObjects"> <span class="protobuf-note">Include empty maps as <code>{}</code></span>
+            </div>
+            <div class="form-row">
+                <label for="node-input-decodeOneofs" title="Add a property with the name of the oneof field that is set">Virtual oneofs</label>
+                <input type="checkbox" id="node-input-decodeOneofs"> <span class="protobuf-note">Add the name of the set oneof field</span>
+            </div>
+            <div class="form-row">
+                <label for="node-input-decodeJson" title="Write NaN and Infinity as strings">JSON floats</label>
+                <input type="checkbox" id="node-input-decodeJson"> <span class="protobuf-note">Give NaN and Infinity as strings</span>
+            </div>
+        </details>
     </div>
 </script>
 
@@ -135,172 +202,79 @@ Decodes a protobuf binary buffer into a JavaScript object.
 
 ### Inputs
 
-| Property | Type | Description |
-| --- | --- | --- |
-| `msg.payload` | buffer | Protobuf-encoded binary message. |
-| `msg.protobufType` | string | Optional protobuf message type name. This value overrides the configured message type. |
+: payload (buffer) : The encoded message.
+: protobufType (string) : The message type name. It replaces the **Type** field.
 
 ### Outputs
 
-| Property | Type | Description |
-| --- | --- | --- |
-| `msg.payload` | object \| array | JavaScript object containing decoded protobuf fields. With **Delimited** enabled and array output selected, this is an array of objects. |
-| `msg.protobufType` | string | Message type used for decoding. |
+: payload (any) : The decoded message. See **Output format**. With **Delimited** and the array output, it is an array.
+: protobufType (string) : The message type that the node used.
 
-### Configuration
+### Options
 
-| Field | Default | Description |
-| --- | --- | --- |
-| Proto file | required | `protobuf-file` configuration node that loads the schema. |
-| Type | empty | Message type to decode. Optional when `msg.protobufType` is set. |
-| Delimited | unchecked | Reads length-prefixed messages with protobuf.js `decodeDelimited`. |
-| Output | one message per decoded item | For delimited input, send one Node-RED message per decoded item or one message whose payload is an array. |
+- **Schema**: The schema node. The **Type** list shows the message types of this schema. You can also type a name that is not in the list.
+- **Type**: The full name of the message, with its package, for example `protobuf_test_messages.proto3.TestAllTypesProto3`. The node needs a name from this field or from `msg.protobufType`.
 
-### Output options
+### Delimited
 
-These map to protobuf.js [`toObject` conversion options](https://protobufjs.github.io/protobuf.js/global.html#IConversionOptions). The defaults match the node's historical behaviour, so existing flows are unchanged.
+The buffer holds many messages. Each message has its byte length before it. By default, the node sends one message for each item. **Delimited output** can change this to one message with an array. If a frame is not valid, the node reports an error and sends nothing. One exception is in **Details**. For a buffer with two frames, the array output gives this payload:
 
-The checkbox options are unchecked by default. protobuf.js treats omitted boolean conversion options as false, so none of these checkboxes should be checked by default.
+```json
+[ { "optionalString": "Hello, World!" }, { "repeatedString": ["Hello", "world"] } ]
+```
 
-| Option | Default | Effect | Example |
-| --- | --- | --- | --- |
-| Enums | `String` | Output enum names or numeric values. | `GREEN` as String -> `"GREEN"`; Number -> `1`. |
-| Longs | `String` | Output 64-bit integers as `String`, `Number`, `BigInt`, or a `Long` object. | String -> `"9007199254740993"`; BigInt -> `9007199254740993n`. |
-| Bytes | `String` | Output `bytes` fields as base64 `String`, base64url `String`, byte `Array`, or `Buffer`. | String (base64) -> `"+/8="`; String (base64url) -> `"-_8"`; Array -> `[251,255]`; Buffer -> `<Buffer fb ff>`. |
-| Defaults | unchecked | Include unset fields with default values. | `{}` becomes `{ "color": "RED", "numbers": [], "labels": {} }` for unset fields. |
-| Empty arrays | unchecked | Include unset `repeated` fields without forcing all scalar defaults. | `{}` becomes `{ "numbers": [] }`. |
-| Empty objects | unchecked | Include unset `map` fields without forcing all scalar defaults. | `{}` becomes `{ "labels": {} }`. |
-| Virtual oneofs | unchecked | Add a discriminator property named after the `oneof`. | Field `text` in oneof `choice` adds `"choice": "text"`. |
-| JSON floats | unchecked | Convert `NaN` and `Infinity` float values to strings. | `NaN` becomes `"NaN"`. |
+Guide: [Streaming multiple messages](https://protobuf.dev/programming-guides/techniques/#streaming).
+
+### Output format
+
+- **JavaScript object**: The form of protobuf.js. The object options below apply. A node from a flow of version 2 uses this value.
+- **ProtoJSON**: The default for a new node. A JSON value that follows the ProtoJSON rules of Google. It is an object for most messages. A 64-bit number and a bytes value are strings. A well-known type can give another value: a Timestamp gives a string, and a BoolValue gives `true` or `false`. Examples: `{ "optionalInt64": "9223372036854775807" }` and `{ "optionalBytes": "AQI=" }`. Guide: [ProtoJSON format](https://protobuf.dev/programming-guides/json/).
+- **Text Format**: A string, for example `optional_int64: 9223372036854775807`. Guide: [Text Format specification](https://protobuf.dev/reference/protobuf/textformat-spec/).
+
+With ProtoJSON or Text Format, the object options do not apply. The dialog hides them and keeps their values. A missing required field is an error, and the node sends nothing.
+
+### Protection
+
+**Drop hostile buffers** is on by default. A small buffer can make a very large object: an empty sub-message has only 2 bytes, but protobuf.js makes a list or a map for each of its repeated and map fields. Such a buffer can use all memory and stop Node-RED. With this option, the node counts these items while it decodes: messages, lists, maps, strings, bytes values, and 64-bit values. In Text Format, each number is also an item, and lines in very deep messages count more. If one payload makes more than 1,000,000 items, the node stops, reports an error, and sends nothing. A Catch node can handle the error. A payload larger than 16 MB can make one item for each 16 bytes.
+
+Clear the option only if you trust the sender and have real messages above the limit. The limit does not count the values that **Defaults**, **Empty arrays**, and **Empty objects** add, or the copies of other message properties for each delimited frame. For these copies and the size of a payload, see [Untrusted input](https://github.com/pauldeng/node-red-contrib-protobuf#untrusted-input).
+
+### Object options
+
+The section is closed when all options have their default value. Its title shows how many options are not the default. Each option name below links to the protobuf.js guide. The examples use the official proto3 test schema of protobuf, `examples/protos/test_messages_proto3.proto`.
+
+- [Enums](https://protobufjs.github.io/protobuf.js/IConversionOptions.html): Gives the name or the number of an enum value. Default: String. Example: String gives `"repeatedNestedEnum": ["FOO", "BAR", "BAZ"]`. Number gives `[0, 1, 2]`.
+- [Longs](https://protobufjs.github.io/protobuf.js/IConversionOptions.html): Gives a 64-bit integer as String, Number, BigInt, or Long object. Default: String. Example: String gives `"optionalInt64": "9223372036854775807"`. BigInt gives `9223372036854775807n`.
+- [Bytes](https://protobufjs.github.io/protobuf.js/IConversionOptions.html): Gives a bytes value as base64 text, base64url text, Array, or Buffer. Default: String (base64). Example: The byte `fb` gives `"+w=="`, `"-w"`, `[251]`, or `<Buffer fb>`.
+- [Defaults](https://protobufjs.github.io/protobuf.js/IConversionOptions.html): Adds the default value of each field that is not set. A oneof field and a proto3 `optional` field stay absent. A message field that is not set is `null`. It includes **Empty arrays** and **Empty objects**, so the dialog disables these two. Default: off. Example: An empty message gets `"optionalInt32": 0`, `"optionalInt64": "0"`, `"repeatedInt32": []`, and the other defaults.
+- [Empty arrays](https://protobufjs.github.io/protobuf.js/IConversionOptions.html): Adds an empty array for each unset repeated field. Default: off. Example: An empty message gets `"repeatedInt32": []` and the other lists.
+- [Empty objects](https://protobufjs.github.io/protobuf.js/IConversionOptions.html): Adds an empty object for each unset map field. Default: off. Example: An empty message gets `"mapInt32Int32": {}` and the other maps.
+- [Virtual oneofs](https://protobufjs.github.io/protobuf.js/IConversionOptions.html): Adds a property with the name of the oneof. Its value is the name of the field that is set. Default: off. Example: Field `oneof_uint32` is set, so the object also has `"oneofField": "oneofUint32"`.
+- [JSON floats](https://protobufjs.github.io/protobuf.js/IConversionOptions.html): Gives `NaN` and `Infinity` as strings. Default: off. Example: `NaN` becomes `"NaN"`.
 
 > [!WARNING]
-> **Longs: `BigInt` is not JSON-serializable.** A `BigInt` value throws `TypeError: Do not know how to serialize a BigInt` when passed through `JSON.stringify`, which breaks the Debug sidebar, the JSON node, and MQTT/HTTP output. Use `String` (the default) for flows that serialise to JSON; choose `BigInt` only when the value stays in JavaScript for exact 64-bit maths. The **JSON floats** option does not cover this.
+> **Longs: BigInt does not work with JSON.** `JSON.stringify` fails on a `BigInt` value with `TypeError: Do not know how to serialize a BigInt`. This breaks the JSON node and every other node that writes the message as JSON. Use String, the default, when the message goes to JSON. Use BigInt only when the value stays in JavaScript.
+
+> [!WARNING]
+> **false and not set (proto3):** a plain proto3 field with the value `false`, `0`, or `""` is not in the bytes. The decoded object does not have the field, unless **Defaults** is on. Then it has the default value, and you still cannot tell if the sender set it. Declare the field `optional`, or use a proto2 or Edition schema, so that the value stays. Then `optional bool enabled = 1;` with `{ "enabled": false }` decodes to `{ "enabled": false }`.
 
 ### Details
 
-The node decodes `msg.payload` with protobuf.js. By default longs, enums, and bytes are converted to strings; use the Output options above to change that.
-
-msg.protobufType overrides the configured message type.
-
-If a proto2 message is incomplete but protobuf.js can recover fields, the node sends a partial decoded message.
-
-If the buffer cannot be decoded, the node reports an error and does not send a message.
-
-With **Delimited** enabled, the buffer may contain several length-prefixed messages back to back. By default the node sends one message per decoded item, so each payload looks the same as in non-delimited mode. Choose the array output to receive a single message whose payload is an array of all decoded objects. If any frame is corrupted, the node reports an error and sends nothing.
-
-> [!WARNING]
-> **false vs not set (proto3):** plain proto3 scalar fields have *implicit presence*. A value equal to the field default (`false`, `0`, `""`) is never transmitted, so it is **missing from the decoded object**. The wire bytes for "set to false" and "never set" are identical - no decoder can tell them apart.
->
-> ```
-> // schema: bool enabled = 1;
-> { "enabled": false } -> encode -> decode -> { }   // enabled is gone!
-> ```
->
-> When your flow must distinguish `false` from "not set", declare the field `optional` in proto3, or use a proto2 or Editions schema - those track presence, so the value survives:
->
-> ```
-> // schema: optional bool enabled = 1;
-> { "enabled": false } -> encode -> decode -> { "enabled": false }
-> ```
+With JavaScript object output, a proto2 message that lacks a required field at the top level is sent as a partial message, with a warning. This is also true for a frame of a delimited buffer. A required field that is missing in a nested or recursive message, in ProtoJSON output, or in Text Format output is an error, and the node sends nothing. If the buffer cannot be decoded, the node also reports an error and sends nothing.
 
 ### Example
 
-With message type `TestType` selected, a wire-format buffer decodes back into:
+With the official test schema and the message type `protobuf_test_messages.proto3.TestAllTypesProto3`, the bytes `72 0d 48 65 6c 6c 6f 2c 20 57 6f 72 6c 64 21` decode to:
 
 ```json
-{
-    "timestamp": 1533295590569,
-    "foo": 1.5,
-    "bar": true,
-    "test": "hello"
-}
+{ "optionalString": "Hello, World!" }
 ```
 
-With **Delimited** enabled and a buffer holding two framed messages, the default output sends two messages; the array output sends one message with:
-
-```json
-[
-    { "test": "first" },
-    { "test": "second" }
-]
-```
-
-### Output option examples
-
-For a schema with enum `color`, repeated field `numbers`, map field `labels`, bytes field `data`, int64 field `big`, double field `ratio`, and oneof `choice`, the same decoded wire data can be converted into different JavaScript shapes.
-
-Default output:
-
-```json
-{
-    "color": "GREEN",
-    "data": "Af8=",
-    "big": "9007199254740993",
-    "text": "hi"
-}
-```
-
-With **Longs** set to `BigInt`, **Enums** set to `Number`, and **Bytes** set to `Array`:
-
-```js
-{
-    color: 1,
-    data: [1, 255],
-    big: 9007199254740993n,
-    text: "hi"
-}
-```
-
-With **Defaults** checked, unset fields are included:
-
-```json
-{
-    "color": "RED",
-    "numbers": [],
-    "labels": {},
-    "data": "",
-    "big": "0",
-    "ratio": 0
-}
-```
-
-With **Empty arrays** checked, only missing repeated fields are added:
-
-```json
-{
-    "numbers": []
-}
-```
-
-With **Empty objects** checked, only missing map fields are added:
-
-```json
-{
-    "labels": {}
-}
-```
-
-With **Virtual oneofs** checked and the `text` field set:
-
-```json
-{
-    "text": "hi",
-    "choice": "text"
-}
-```
-
-With **JSON floats** checked:
-
-```json
-{
-    "ratio": "NaN"
-}
-```
+This is the sample [`HelloWorld`](https://github.com/protocolbuffers/protobuf/blob/v37.0/conformance/binary_json_conformance_suite.cc#L2481) of the protobuf conformance tests.
 
 ### References
 
-- [protobuf.js Type API](https://protobufjs.github.io/protobuf.js/Type.html) - the `decode`, `decodeDelimited`, and `toObject` methods this node uses
-- [Protobuf encoding (wire format)](https://protobuf.dev/programming-guides/encoding/) - how messages are represented as bytes
-- [Streaming multiple messages](https://protobuf.dev/programming-guides/techniques/#streaming) - why length-delimited framing exists
-- [Field presence](https://protobuf.dev/programming-guides/field_presence/) - why proto3 default values disappear and how `optional` fixes it
+- [protobuf.js Type API](https://protobufjs.github.io/protobuf.js/Type.html) - the `decode` and `toObject` methods of this node
+- [Protobuf encoding](https://protobuf.dev/programming-guides/encoding/) - how a message becomes bytes
+- [Field presence](https://protobuf.dev/programming-guides/field_presence/) - why default values disappear, and how `optional` helps
 </script>

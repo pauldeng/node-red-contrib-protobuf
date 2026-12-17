@@ -2,8 +2,8 @@
     {
         "id": "chained-protos-comment",
         "type": "comment",
-        "name": "Chained protos: one root file imports the rest",
-        "info": "Schemas can be split across files and chained together with `import` statements. `sensor.proto` is the root:\n\n```proto\nimport \"common.proto\";\nimport \"location.proto\";\n\nmessage SensorReport {\n    Header header = 1;\n    Location location = 2;\n    double value = 3;\n}\n```\n\nThe protobuf-file config node lists **only the root file** - protobuf.js loads `common.proto` and `location.proto` automatically because they are imported and live in the same folder. (Comma-separated paths are still available for loading unrelated files side by side.)\n\nClick the inject button: the nested payload is encoded into one `SensorReport` message and decoded back, including the `Header` and `Location` types that come from the imported files.\n\nThe protobuf-file config node points at:\n\n    node_modules/@pauldeng/node-red-contrib-protobuf/examples/protos/sensor.proto\n\nThis relative path works when Node-RED runs from your user directory (for example `~/.node-red`). If the proto file fails to load, open the protobuf-file config node and enter the absolute path on your machine.",
+        "name": "Chained protos: one file imports the others",
+        "info": "A schema can have many files. `unittest.proto` imports `google/protobuf/unittest_import.proto`, and that file imports `google/protobuf/unittest_import_public.proto`.\n\nThe protobuf-file node names only the first file. The node finds an import next to the file that imports it, or from the folder of the first file. `protoc` uses the second rule with `--proto_path`.\n\nThe payload is `golden_message`, a binary file of the protobuf project with 493 bytes. It holds each field of `TestAllTypes`. The fields `optionalImportMessage` and `optionalImportEnum` have types from the imported files.\n\nThe schema and the payload are from the official tests of the protobuf project, version 37.0:\n\n- Schema: https://github.com/protocolbuffers/protobuf/blob/v37.0/src/google/protobuf/unittest.proto\n- Sample golden_message: https://github.com/protocolbuffers/protobuf/blob/v37.0/objectivec/Tests/golden_message\n\nThe protobuf-file node uses this path:\n\n    node_modules/@pauldeng/node-red-contrib-protobuf/examples/protos/unittest.proto\n\nThe path works when Node-RED runs in your user directory, for example `~/.node-red`. If the file does not load, open the protobuf-file node and enter the absolute path.",
         "x": 250,
         "y": 60,
         "wires": []
@@ -11,9 +11,9 @@
     {
         "id": "chained-protos-inject",
         "type": "inject",
-        "name": "send SensorReport payload",
+        "name": "send golden_message",
         "props": [
-            { "p": "payload", "v": "{\"header\":{\"deviceId\":\"sensor-1\",\"timestamp\":1533295590569},\"location\":{\"latitude\":-36.85,\"longitude\":174.76},\"value\":21.5}", "vt": "json" },
+            { "p": "payload", "v": "[8,101,16,102,24,103,32,104,40,210,1,48,212,1,61,107,0,0,0,65,108,0,0,0,0,0,0,0,77,109,0,0,0,81,110,0,0,0,0,0,0,0,93,0,0,222,66,97,0,0,0,0,0,0,92,64,104,1,114,3,49,49,53,122,6,1,0,2,3,0,5,131,1,136,1,117,132,1,146,1,2,8,118,154,1,2,8,119,162,1,2,8,120,168,1,3,176,1,6,184,1,9,194,1,3,49,50,52,202,1,3,49,50,53,248,1,201,1,248,1,173,2,128,2,202,1,128,2,174,2,136,2,203,1,136,2,175,2,144,2,204,1,144,2,176,2,152,2,154,3,152,2,226,4,160,2,156,3,160,2,228,4,173,2,207,0,0,0,173,2,51,1,0,0,177,2,208,0,0,0,0,0,0,0,177,2,52,1,0,0,0,0,0,0,189,2,209,0,0,0,189,2,53,1,0,0,193,2,210,0,0,0,0,0,0,0,193,2,54,1,0,0,0,0,0,0,205,2,0,0,83,67,205,2,0,128,155,67,209,2,0,0,0,0,0,128,106,64,209,2,0,0,0,0,0,128,115,64,216,2,0,216,2,1,226,2,3,50,49,53,226,2,3,51,49,53,234,2,4,216,0,0,0,234,2,4,60,1,0,0,243,2,248,2,217,1,244,2,243,2,248,2,189,2,244,2,130,3,3,8,218,1,130,3,3,8,190,2,138,3,3,8,219,1,138,3,3,8,191,2,146,3,3,8,220,1,146,3,3,8,192,2,152,3,3,152,3,2,160,3,6,160,3,5,168,3,9,168,3,8,178,3,3,50,50,52,178,3,3,51,50,52,186,3,3,50,50,53,186,3,3,51,50,53,232,3,145,3,240,3,146,3,248,3,147,3,128,4,148,3,136,4,170,6,144,4,172,6,157,4,151,1,0,0,161,4,152,1,0,0,0,0,0,0,173,4,153,1,0,0,177,4,154,1,0,0,0,0,0,0,189,4,0,128,205,67,193,4,0,0,0,0,0,192,121,64,200,4,0,210,4,3,52,49,53,218,4,4,160,1,0,0,136,5,1,144,5,4,152,5,7,162,5,3,52,50,52,170,5,3,52,50,53]", "vt": "bin" },
             { "p": "topic", "v": "", "vt": "str" }
         ],
         "repeat": "",
@@ -23,32 +23,30 @@
         "topic": "",
         "x": 210,
         "y": 140,
-        "wires": [["chained-protos-encode"]]
-    },
-    {
-        "id": "chained-protos-encode",
-        "type": "encode",
-        "name": "",
-        "protofile": "chained-protos-protofile",
-        "protoType": "SensorReport",
-        "x": 450,
-        "y": 140,
-        "wires": [["chained-protos-decode"]]
+        "wires": [
+            [
+                "chained-protos-decode"
+            ]
+        ]
     },
     {
         "id": "chained-protos-decode",
         "type": "decode",
         "name": "",
         "protofile": "chained-protos-protofile",
-        "protoType": "SensorReport",
-        "x": 640,
+        "protoType": "proto2_unittest.TestAllTypes",
+        "x": 420,
         "y": 140,
-        "wires": [["chained-protos-debug"]]
+        "wires": [
+            [
+                "chained-protos-debug"
+            ]
+        ]
     },
     {
         "id": "chained-protos-debug",
         "type": "debug",
-        "name": "decoded report",
+        "name": "decoded object",
         "active": true,
         "tosidebar": true,
         "console": false,
@@ -57,14 +55,14 @@
         "targetType": "msg",
         "statusVal": "",
         "statusType": "auto",
-        "x": 850,
+        "x": 620,
         "y": 140,
         "wires": []
     },
     {
         "id": "chained-protos-protofile",
         "type": "protobuf-file",
-        "protopath": "node_modules/@pauldeng/node-red-contrib-protobuf/examples/protos/sensor.proto",
+        "protopath": "node_modules/@pauldeng/node-red-contrib-protobuf/examples/protos/unittest.proto",
         "watchFile": false,
         "keepCase": false
     }

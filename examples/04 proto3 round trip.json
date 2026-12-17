@@ -2,8 +2,8 @@
     {
         "id": "proto3-trip-comment",
         "type": "comment",
-        "name": "proto3: implicit presence and camelCase names",
-        "info": "This flow encodes and decodes a `TestType` message defined with `syntax = \"proto3\"`.\n\nproto3 features shown in `examples/protos/proto3.proto`:\n\n- The field `no_more_snake_case` appears as `noMoreSnakeCase` in JavaScript objects because protobuf.js converts snake_case to camelCase by default. Enable \"Keep case\" on the protobuf-file config node to keep snake_case names.\n\n> [!WARNING]\n> **false vs not set:** plain proto3 scalar fields have *implicit presence*. A value equal to the default (`false`, `0`, `\"\"`) is never transmitted and is **missing after decode**. Try it - change `noMoreSnakeCase` to `false` in the inject node and the decoded object will not contain the field at all. \"Set to false\" and \"never set\" produce identical bytes.\n>\n> When your flow must tell them apart, declare the field `optional` in the schema (`optional bool no_more_snake_case = 5;`) or use a proto2 or Editions schema - those keep explicitly set values. See https://protobuf.dev/programming-guides/field_presence/\n\nThe protobuf-file config node points at:\n\n    node_modules/@pauldeng/node-red-contrib-protobuf/examples/protos/proto3.proto\n\nThis relative path works when Node-RED runs from your user directory (for example `~/.node-red`). If the proto file fails to load, open the protobuf-file config node and enter the absolute path on your machine.",
+        "name": "proto3: nested messages and camelCase names",
+        "info": "This flow encodes and decodes a message of a schema with `syntax = \"proto3\"`.\n\n- The payload is a list of nested messages.\n- The field `repeated_nested_message` has the name `repeatedNestedMessage` in ProtoJSON. To get the name of the schema, select **Keep case** in the protobuf-file node, and set **Output format** to **JavaScript object** in the decode node.\n- A plain proto3 field with the value `false`, `0`, or `\"\"` is not sent. After decode, the field is absent. See https://protobuf.dev/programming-guides/field_presence/\n\nThe schema and the payload are from the official tests of the protobuf project, version 37.0:\n\n- Schema: https://github.com/protocolbuffers/protobuf/blob/v37.0/src/google/protobuf/test_messages_proto3.proto\n- Sample MessageRepeatedField: https://github.com/protocolbuffers/protobuf/blob/v37.0/conformance/binary_json_conformance_suite.cc#L3458\n\nThe protobuf-file node uses this path:\n\n    node_modules/@pauldeng/node-red-contrib-protobuf/examples/protos/test_messages_proto3.proto\n\nThe path works when Node-RED runs in your user directory, for example `~/.node-red`. If the file does not load, open the protobuf-file node and enter the absolute path.",
         "x": 250,
         "y": 60,
         "wires": []
@@ -11,10 +11,18 @@
     {
         "id": "proto3-trip-inject",
         "type": "inject",
-        "name": "send TestType payload",
+        "name": "send MessageRepeatedField",
         "props": [
-            { "p": "payload", "v": "{\"timestamp\":1533295590569,\"foo\":1.5,\"bar\":true,\"test\":\"Hello from the proto3 example\",\"noMoreSnakeCase\":true}", "vt": "json" },
-            { "p": "topic", "v": "", "vt": "str" }
+            {
+                "p": "payload",
+                "v": "{\"repeatedNestedMessage\":[{\"a\":1234},{\"a\":5678}]}",
+                "vt": "json"
+            },
+            {
+                "p": "topic",
+                "v": "",
+                "vt": "str"
+            }
         ],
         "repeat": "",
         "crontab": "",
@@ -23,27 +31,41 @@
         "topic": "",
         "x": 200,
         "y": 140,
-        "wires": [["proto3-trip-encode"]]
+        "wires": [
+            [
+                "proto3-trip-encode"
+            ]
+        ]
     },
     {
         "id": "proto3-trip-encode",
         "type": "encode",
         "name": "",
         "protofile": "proto3-trip-protofile",
-        "protoType": "TestType",
+        "protoType": "protobuf_test_messages.proto3.TestAllTypesProto3",
         "x": 430,
         "y": 140,
-        "wires": [["proto3-trip-decode"]]
+        "wires": [
+            [
+                "proto3-trip-decode"
+            ]
+        ],
+        "inputConversion": "protojson"
     },
     {
         "id": "proto3-trip-decode",
         "type": "decode",
         "name": "",
         "protofile": "proto3-trip-protofile",
-        "protoType": "TestType",
+        "protoType": "protobuf_test_messages.proto3.TestAllTypesProto3",
         "x": 620,
         "y": 140,
-        "wires": [["proto3-trip-debug"]]
+        "wires": [
+            [
+                "proto3-trip-debug"
+            ]
+        ],
+        "outputFormat": "protojson"
     },
     {
         "id": "proto3-trip-debug",
@@ -64,7 +86,7 @@
     {
         "id": "proto3-trip-protofile",
         "type": "protobuf-file",
-        "protopath": "node_modules/@pauldeng/node-red-contrib-protobuf/examples/protos/proto3.proto",
+        "protopath": "node_modules/@pauldeng/node-red-contrib-protobuf/examples/protos/test_messages_proto3.proto",
         "watchFile": false,
         "keepCase": false
     }

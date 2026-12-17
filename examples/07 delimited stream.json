@@ -2,8 +2,8 @@
     {
         "id": "delimited-stream-comment",
         "type": "comment",
-        "name": "Delimited: a stream of length-prefixed messages",
-        "info": "Delimited framing prefixes every message with its byte length, so several messages can travel back to back in one buffer - the format used for TCP streams and files of concatenated protobuf messages.\n\nBoth nodes have **Delimited** enabled here:\n\n- The encode node accepts a single object or an array. The inject payload is an array of three objects, so the output buffer contains three length-prefixed messages.\n- The decode node reads every message in the buffer. By default it sends **one message per decoded item** (three debug entries). Open the decode node and switch the Output option to receive a single message with an array payload instead.\n\nThe protobuf-file config node points at:\n\n    node_modules/@pauldeng/node-red-contrib-protobuf/examples/protos/proto3.proto\n\nThis relative path works when Node-RED runs from your user directory (for example `~/.node-red`). If the proto file fails to load, open the protobuf-file config node and enter the absolute path on your machine.",
+        "name": "Delimited: a stream of messages with their length",
+        "info": "The length of each message is before its bytes, so that one buffer can hold many messages. Streams and files use this format.\n\nBoth nodes have **Delimited** selected:\n\n- The encode node accepts one message or an array. The payload is an array of three messages, so the buffer has three messages.\n- The decode node reads all messages of the buffer and sends one message for each: three debug entries. Set **Delimited output** to get one message with an array.\n\nThe schema and the payload are from the official tests of the protobuf project, version 37.0:\n\n- Schema: https://github.com/protocolbuffers/protobuf/blob/v37.0/src/google/protobuf/test_messages_proto3.proto\n- Sample HelloWorld: https://github.com/protocolbuffers/protobuf/blob/v37.0/conformance/binary_json_conformance_suite.cc#L2481\n- Sample StringRepeatedField: https://github.com/protocolbuffers/protobuf/blob/v37.0/conformance/binary_json_conformance_suite.cc#L3452\n- Sample MessageRepeatedField: https://github.com/protocolbuffers/protobuf/blob/v37.0/conformance/binary_json_conformance_suite.cc#L3458\n\nThe protobuf-file node uses this path:\n\n    node_modules/@pauldeng/node-red-contrib-protobuf/examples/protos/test_messages_proto3.proto\n\nThe path works when Node-RED runs in your user directory, for example `~/.node-red`. If the file does not load, open the protobuf-file node and enter the absolute path.",
         "x": 250,
         "y": 60,
         "wires": []
@@ -11,10 +11,18 @@
     {
         "id": "delimited-stream-inject",
         "type": "inject",
-        "name": "send three TestType payloads",
+        "name": "send three samples",
         "props": [
-            { "p": "payload", "v": "[{\"test\":\"first\",\"bar\":true},{\"test\":\"second\",\"foo\":2.5},{\"test\":\"third\",\"timestamp\":1533295590569}]", "vt": "json" },
-            { "p": "topic", "v": "", "vt": "str" }
+            {
+                "p": "payload",
+                "v": "[{\"optionalString\":\"Hello, World!\"},{\"repeatedString\":[\"Hello\",\"world\"]},{\"repeatedNestedMessage\":[{\"a\":1234},{\"a\":5678}]}]",
+                "vt": "json"
+            },
+            {
+                "p": "topic",
+                "v": "",
+                "vt": "str"
+            }
         ],
         "repeat": "",
         "crontab": "",
@@ -23,30 +31,44 @@
         "topic": "",
         "x": 220,
         "y": 140,
-        "wires": [["delimited-stream-encode"]]
+        "wires": [
+            [
+                "delimited-stream-encode"
+            ]
+        ]
     },
     {
         "id": "delimited-stream-encode",
         "type": "encode",
         "name": "",
         "protofile": "delimited-stream-protofile",
-        "protoType": "TestType",
+        "protoType": "protobuf_test_messages.proto3.TestAllTypesProto3",
         "delimited": true,
         "x": 460,
         "y": 140,
-        "wires": [["delimited-stream-decode"]]
+        "wires": [
+            [
+                "delimited-stream-decode"
+            ]
+        ],
+        "inputConversion": "protojson"
     },
     {
         "id": "delimited-stream-decode",
         "type": "decode",
         "name": "",
         "protofile": "delimited-stream-protofile",
-        "protoType": "TestType",
+        "protoType": "protobuf_test_messages.proto3.TestAllTypesProto3",
         "delimited": true,
         "delimitedOutput": "messages",
         "x": 650,
         "y": 140,
-        "wires": [["delimited-stream-debug"]]
+        "wires": [
+            [
+                "delimited-stream-debug"
+            ]
+        ],
+        "outputFormat": "protojson"
     },
     {
         "id": "delimited-stream-debug",
@@ -67,7 +89,7 @@
     {
         "id": "delimited-stream-protofile",
         "type": "protobuf-file",
-        "protopath": "node_modules/@pauldeng/node-red-contrib-protobuf/examples/protos/proto3.proto",
+        "protopath": "node_modules/@pauldeng/node-red-contrib-protobuf/examples/protos/test_messages_proto3.proto",
         "watchFile": false,
         "keepCase": false
     }

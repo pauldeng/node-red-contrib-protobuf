@@ -1,113 +1,59 @@
 # Publishing
 
-Maintainer guide for releasing `@pauldeng/node-red-contrib-protobuf`.
+This guide is for the owner of the package. A published GitHub Release starts `.github/workflows/publish.yml`. The workflow publishes to npm with provenance, through [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/). The repository stores no npm token.
 
-The steady-state release path is: tag a `vX.Y.Z` commit on `master`, push the tag, and let `.github/workflows/publish.yml` publish to npm with provenance via [npm Trusted Publishers](https://docs.npmjs.com/trusted-publishers/). No long-lived npm token is stored in the repo.
+An npm version cannot be replaced after it is published. Find problems before you publish the Release.
 
-## One-time bootstrap (v2.0.0)
+## How the workflow works
 
-Trusted Publishers can only be configured for a package that already exists on npm, so the first publish under the new scope needs a manual step. After v2.0.0 lands, every later release runs through the workflow with no further setup.
+1. **Pack job.** It checks out the commit of the Release. It stops if one of these is true:
+   - the Release is a prerelease, or the tag has a `-`;
+   - the tag is not `v` plus the version in `package.json`;
+   - the commit is not on the first-parent history of `master`.
 
-1. Confirm the working tree is clean and on `master`:
+   Then it runs `npm ci`, `npm run test:ci`, and `npm run test:pack`, packs one `.tgz` file, and uploads it.
+2. **Publish job.** It waits for the approval of the environment `release`. Then it downloads that file and runs `npm publish ./*.tgz --provenance --access public`. It has no checkout and no project code, because this job holds the OIDC identity.
+
+## Owner steps for a release
+
+Do these steps in this order. A wrong order makes the publish fail, or removes the approval.
+
+1. **Create the environment.** In the GitHub repository settings, create the environment `release` with a required reviewer. Do this first. If a workflow names an environment that does not exist, GitHub creates it with no protection.
+2. **Merge.** Merge the release commit to `master`. It has the new version in `package.json` and `package-lock.json`, and the entry for that version in `CHANGELOG.md` without the word "unreleased". Check that `master` has this commit.
+3. **Check.** On the release commit, run:
 
    ```bash
-   git checkout master
-   git pull --ff-only
-   git status --short    # must be empty
-   ```
-
-2. Confirm version, lint, and full test matrix:
-
-   ```bash
-   grep '"version"' package.json    # should read 2.0.0
    npm ci
-   npm run lint
-   npm test
-   npm run test:ui
-   npm run test:docker
-   npm pack --dry-run               # inspect the tarball file list
+   npm outdated
+   npm audit --omit=dev
+   npm run test:full
+   npm run test:pack
    ```
 
-3. Publish v2.0.0 from your laptop:
+   Look at `npm outdated`, and at protobuf.js releases after the version in `package.json`. Read the open protobuf.js issues that the README names.
+4. **Set the trusted publisher.** On npmjs.com, open the package settings. Replace the trusted publisher with: repository `pauldeng/node-red-contrib-protobuf`, workflow file `publish.yml`, environment `release`, and **Allow npm publish** on. Do this only when the release is ready. A new publisher expires after two days without a publish, and by default it permits only staged publishing.
+5. **Publish the Release.** In GitHub, create the Release with the tag `vX.Y.Z` on the newest commit of `master`. Do not mark it as a prerelease. Paste the entry of `CHANGELOG.md` as the text.
+6. **Approve.** Approve the `release` environment when the pack job has passed.
+7. **Confirm.** Check that the version is on <https://www.npmjs.com/package/@pauldeng/node-red-contrib-protobuf> with the provenance badge. Then refresh the entry on the [Node-RED Flow Library](https://flows.nodered.org/add/node).
 
-   ```bash
-   npm login                                  # interactive 2FA
-   npm publish --access public                # provenance unavailable from laptop
-   ```
+Also do these steps once:
 
-   Provenance attestations require OIDC, which is only available inside GitHub Actions; the laptop publish therefore lands v2.0.0 without provenance. v2.0.1 onward will have it.
+- Turn on private vulnerability reporting in the repository settings. [SECURITY.md](../.github/SECURITY.md) names it.
+- Protect `master`: allow changes only by pull request, and require the CI checks.
 
-4. Tag the commit and push the tag so GitHub Releases tracks the version:
+## A bad release
 
-   ```bash
-   git tag -a v2.0.0 -m "v2.0.0"
-   git push origin master v2.0.0
-   ```
+A tag and a version cannot be reused. Fix the problem, raise the version, and publish a new Release.
 
-5. Configure Trusted Publisher on npmjs.com:
-
-   1. Sign in at <https://www.npmjs.com/>.
-   2. Open the package page: <https://www.npmjs.com/package/@pauldeng/node-red-contrib-protobuf>.
-   3. **Settings → Trusted Publishers → Add**:
-      - Publisher: `GitHub Actions`
-      - Repository owner: `pauldeng`
-      - Repository name: `node-red-contrib-protobuf`
-      - Workflow filename: `publish.yml`
-      - Environment: leave blank
-   4. Save.
-
-6. Submit the package to the Node-RED Flow Library:
-
-   - Visit <https://flows.nodered.org/add/node>.
-   - Enter `@pauldeng/node-red-contrib-protobuf`.
-   - The Flow Library does not auto-index from npm for first listings; subsequent versions refresh automatically.
-
-## Steady-state release (v2.0.1+)
+If a version is harmful, deprecate it:
 
 ```bash
-git checkout master
-git pull --ff-only
-
-# Bumps package.json + package-lock.json, commits, and creates a vX.Y.Z tag
-npm version patch        # or 'minor' / 'major'
-
-git push origin master --follow-tags
+npm deprecate '@pauldeng/node-red-contrib-protobuf@X.Y.Z' 'Reason; use X.Y.Z+1'
 ```
 
-Pushing the `v*` tag triggers `publish.yml`:
+`npm deprecate` does not remove the version. It shows a warning on install.
 
-1. Checks out the tagged commit, installs deps, runs `npm run lint` and `npm test`.
-2. Runs the Playwright editor UI tests and packaged Node-RED Docker integration test.
-3. Runs `npm publish --provenance --access public`. Trusted Publisher provides the OIDC token; no secret is needed.
+## Other automation
 
-After the workflow succeeds, confirm the new version appears on <https://www.npmjs.com/package/@pauldeng/node-red-contrib-protobuf> with a provenance badge, and that the listing on flows.nodered.org has refreshed. Flow Library indexing is checked after publish through the package page rather than by downloading an unpinned release-time CLI.
-
-## Verification before tagging
-
-Treat the steady-state path as immutable: npm publishes cannot be replaced once they exist. Catch problems before the tag.
-
-| Check | Command |
-| --- | --- |
-| Lint | `npm run lint` |
-| Unit + integration tests | `npm test` |
-| Editor UI smoke tests | `npm run test:ui` |
-| Packaged install (Docker) | `npm run test:docker` |
-| Tarball contents | `npm pack --dry-run` |
-| Publish dry run | `npm publish --dry-run` |
-
-## Recovering from a bad release
-
-Bumped a version and the published tarball is broken? Don't retag — `vX.Y.Z` is now immutable. Bump again:
-
-```bash
-npm version patch
-git push origin master --follow-tags
-```
-
-If a published version is actively harmful, deprecate it on npm:
-
-```bash
-npm deprecate '@pauldeng/node-red-contrib-protobuf@X.Y.Z' 'Reason; upgrade to X.Y.Z+1'
-```
-
-`npm deprecate` does not remove the version but warns on install.
+- `.github/workflows/ci.yml` runs on each push to `master` or `main`, and on each pull request.
+- `.github/dependabot.yml` opens update pull requests for npm packages and GitHub Actions. Actions are pinned to a commit hash.

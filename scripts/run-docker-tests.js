@@ -57,6 +57,7 @@ run(docker[0], docker.slice(1).concat([
     "--env",
     "PROTOBUF_DOCKER_TEST=1",
     DOCKER_IMAGE,
-    "./node_modules/.bin/mocha",
+    "node",
+    "--test",
     "test/docker/protofile-real-server.test.js"
 ]));

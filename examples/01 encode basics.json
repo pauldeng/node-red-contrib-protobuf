@@ -3,7 +3,7 @@
         "id": "encode-basics-comment",
         "type": "comment",
         "name": "Encode a JavaScript object into protobuf bytes",
-        "info": "The encode node verifies `msg.payload` against the configured protobuf message type (`TestType`) and outputs the binary wire bytes as a Buffer.\n\nClick the inject button and open the debug sidebar: `msg.payload` is now a Buffer and `msg.protobufType` names the message type that was used.\n\nTip: setting `msg.protobufType` on an incoming message overrides the type configured in the node.\n\nThe protobuf-file config node points at:\n\n    node_modules/@pauldeng/node-red-contrib-protobuf/examples/protos/proto3.proto\n\nThis relative path works when Node-RED runs from your user directory (for example `~/.node-red`). If the proto file fails to load, open the protobuf-file config node and enter the absolute path on your machine.",
+        "info": "The encode node checks `msg.payload` against the message type `protobuf_test_messages.proto3.TestAllTypesProto3`. Then it writes the bytes of the message as a Buffer.\n\nSelect the button of the inject node and open the debug sidebar. `msg.payload` is a Buffer with the bytes `720d48656c6c6f2c20576f726c6421`. `msg.protobufType` is the message type that the node used.\n\nTip: `msg.protobufType` on the input message replaces the type of the node.\n\nThe schema and the payload are from the official tests of the protobuf project, version 37.0:\n\n- Schema: https://github.com/protocolbuffers/protobuf/blob/v37.0/src/google/protobuf/test_messages_proto3.proto\n- Sample HelloWorld: https://github.com/protocolbuffers/protobuf/blob/v37.0/conformance/binary_json_conformance_suite.cc#L2481\n\nThe protobuf-file node uses this path:\n\n    node_modules/@pauldeng/node-red-contrib-protobuf/examples/protos/test_messages_proto3.proto\n\nThe path works when Node-RED runs in your user directory, for example `~/.node-red`. If the file does not load, open the protobuf-file node and enter the absolute path.",
         "x": 250,
         "y": 60,
         "wires": []
@@ -11,10 +11,18 @@
     {
         "id": "encode-basics-inject",
         "type": "inject",
-        "name": "send TestType payload",
+        "name": "send HelloWorld",
         "props": [
-            { "p": "payload", "v": "{\"timestamp\":1533295590569,\"foo\":1.5,\"bar\":true,\"test\":\"Hello from the encode example\",\"noMoreSnakeCase\":true}", "vt": "json" },
-            { "p": "topic", "v": "", "vt": "str" }
+            {
+                "p": "payload",
+                "v": "{\"optionalString\":\"Hello, World!\"}",
+                "vt": "json"
+            },
+            {
+                "p": "topic",
+                "v": "",
+                "vt": "str"
+            }
         ],
         "repeat": "",
         "crontab": "",
@@ -23,17 +31,26 @@
         "topic": "",
         "x": 200,
         "y": 140,
-        "wires": [["encode-basics-encode"]]
+        "wires": [
+            [
+                "encode-basics-encode"
+            ]
+        ]
     },
     {
         "id": "encode-basics-encode",
         "type": "encode",
         "name": "",
         "protofile": "encode-basics-protofile",
-        "protoType": "TestType",
+        "protoType": "protobuf_test_messages.proto3.TestAllTypesProto3",
         "x": 430,
         "y": 140,
-        "wires": [["encode-basics-debug"]]
+        "wires": [
+            [
+                "encode-basics-debug"
+            ]
+        ],
+        "inputConversion": "protojson"
     },
     {
         "id": "encode-basics-debug",
@@ -54,7 +71,7 @@
     {
         "id": "encode-basics-protofile",
         "type": "protobuf-file",
-        "protopath": "node_modules/@pauldeng/node-red-contrib-protobuf/examples/protos/proto3.proto",
+        "protopath": "node_modules/@pauldeng/node-red-contrib-protobuf/examples/protos/test_messages_proto3.proto",
         "watchFile": false,
         "keepCase": false
     }

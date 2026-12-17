@@ -1,98 +1,83 @@
 # Troubleshooting
 
-Use this file for likely causes before changing code.
+Find the likely cause before you change code. The first sections are for users. The last sections are for contributors.
 
-## Type Lookup Fails
+## The type is not found
 
-Symptoms:
+The node writes a warning, the status is **Message type not found**, and nothing is sent.
 
-- Warning mentions a problem looking up the message type.
-- No output message is sent.
+- `msg.protobufType` replaces the **Type** field.
+- The name needs its package, for example `package.Message`.
+- Select **Validate** in the `protobuf-file` dialog to see the exact names. The **Type** list shows them too.
 
-Check:
+## The error is "No protobuf type supplied!"
 
-- `msg.protobufType` overrides the configured Type field.
-- The type name may need the package prefix, such as `package.Message`.
-- Use the protobuf-file editor's **Validate** button to see exact names.
-- Confirm the protofile node loaded without errors.
+**Type** is empty, and `msg.protobufType` is not set. Set one of them.
 
-## Proto File Does Not Load
+## The schema does not load
 
-Check:
+- The path must be correct from the directory where Node-RED runs.
+- Each path in a comma-separated list must exist and be readable.
+- A schema file can import other files. They must exist.
+- An inline schema cannot use `import`.
+- A descriptor file must be the only path. It must have `--include_imports`, and at least one message type. The error text names the problem.
+- **Keep case** must have the value that the flow expects. It applies to every node that uses the schema.
+- Edition 2026: **Validate** accepts a schema that `protoc` rejects. See [Editions](../README.md#editions).
 
-- The path is correct from the Node-RED runtime working directory.
-- Comma-separated paths are valid and readable.
-- Imported files are resolvable from file mode.
-- Inline schemas cannot resolve imports.
-- Node-RED has filesystem permission to read watched files.
+## Watch file does not reload
 
-## Inline Schema Fails
+- It applies only to a file path or a descriptor file, and **Watch file** must be on.
+- The node watches the directory of each file, and each imported file. A bundled Google type is not a file.
+- If the new file is not valid, the node writes an error and keeps the last good schema. Fix the file. The next save loads it.
+- `fs.watch` depends on the operating system. If no event arrives, deploy the flow again.
 
-Check:
+## Encode says that the payload is not valid
 
-- The inline schema text is not empty.
-- Imports are not used in inline mode.
-- `keepCase` is set the same way as the flow expects.
+The text of the warning or error gives the reason, for example `optionalNestedEnum: enum value expected`.
 
-## Proto3 Default Values Disappear
+- **Strict** needs numbers for enums and 64-bit values. Use **Convert plain object** to send names and strings.
+- A missing required field is invalid. Also `null` in a required field.
+- A bytes string must be base64 or base64url. Text after the `=` padding is invalid.
+- ProtoJSON: write a 64-bit integer above 2^53 as a string.
+- Text Format: the payload must be a string. A bytes value is a quoted byte string, not base64.
 
-Plain proto3 scalar default values are not transmitted. A decoded object can omit fields that were set to `false`, `0`, or `""`.
+## Decode gives an error
 
-Use one of these schema choices when presence matters:
+- "Wire format is invalid": the buffer is not a message of this type, or it is cut short. The text "truncated message" means that bytes are missing at the end.
+- "Required field is missing...": a required field is absent in a nested message, in a type that contains itself, in ProtoJSON, or in Text Format. In all other cases, a missing top-level field gives a partial message with a warning.
+- A delimited buffer is all or nothing. One bad frame gives one error and no output.
+- "ProtoJSON output failed" or "Text Format output failed": for example, an `Any` message whose type is not in the schema.
 
-- proto3 `optional`
-- proto2
-- Protobuf Editions with presence
+## A field is missing after decode
 
-## 64-Bit Integers Are Wrong or Hard to Serialize
+Plain proto3 does not send a field that has its default value (`false`, `0`, `""`). Use `optional`, proto2, or an edition. See [Formats](../README.md#formats).
 
-Decode `Longs` choices trade convenience and safety:
+## A 64-bit integer is wrong or fails in JSON
 
-- `String`: safe for JSON and exact.
-- `Number`: convenient but may lose precision.
-- `BigInt`: exact but `JSON.stringify` throws.
-- `Long object`: protobuf.js object representation.
+**Longs** `String` is exact and safe for JSON. `Number` loses precision above 2^53. `BigInt` is exact, but `JSON.stringify` fails on it.
 
-Use `String` unless the downstream flow explicitly needs another shape.
+## The error is "Buffer dropped: ... bytes make more than ... items"
 
-## Bytes Look Wrong
+The payload makes very many messages, lists, and values for its size, as a hostile buffer does. If you trust the sender, clear **Drop hostile buffers** in the decode node. Or send the data in more than one message.
 
-Encode:
+## Node-RED stops or uses much memory on decode
 
-- `String (base64)` expects standard base64.
-- `String (base64url)` accepts URL-safe base64 and normalizes it before protobuf.js conversion.
+Decode is synchronous, and a hostile buffer can use all memory. Keep **Drop hostile buffers** on in the decode node, and limit the size before **decode**. See [Untrusted input](../README.md#untrusted-input).
 
-Decode:
+## The editor test or the example fails to find a schema
 
-- `String (base64)` returns protobuf.js base64 strings.
-- `String (base64url)` returns unpadded URL-safe base64.
-- `Array` and `Buffer` avoid text encoding concerns.
+The examples use the path `node_modules/@pauldeng/node-red-contrib-protobuf/examples/protos/...`. It works when Node-RED runs in the user directory. Otherwise enter the absolute path in the `protobuf-file` node.
 
-## Delimited Decode Sends Multiple Messages
+## Docker tests fail before they start
 
-By default, delimited decode sends one Node-RED message per decoded item. Choose the array output option to receive one message with an array payload.
+`npm run test:docker` first runs `scripts/ensure-docker-ubuntu.sh`. On other systems than Ubuntu 22.04, 24.04, and 26.04 it stops if Docker is absent.
 
-## Watch Mode Does Not Reload
+- Docker must run, and `docker info` or `sudo -n docker info` must work.
+- On Ubuntu the user needs `sudo`, so that the script can install Docker CE.
+- The image must exist or be pullable. The container has no network. Set `NODE_DOCKER_IMAGE` to use another image.
 
-The watcher in `src/nodes/protofile.js` treats both `fs.watch` event types (`change` and `rename`) as reload signals. This covers in-place writes, atomic temp-and-rename saves, and rename-only backup saves. `fs.watch` delivery is platform- and filesystem-dependent, so a save can still go unnoticed if the operating system emits no event.
+## An editor test fails
 
-Check:
-
-- Watch mode applies only to file-mode schemas.
-- `watchFile` must not be disabled.
-- Imported files resolved by protobuf.js are watched alongside configured root files.
-- All watched paths must be readable.
-- A syntax or import error during reload is reported while the last successfully loaded schema remains active; fix the file to allow the next change event to reload it.
-- If no watch event is delivered, redeploy the flow to force a reload.
-
-## Docker Tests Fail Before Mocha Starts
-
-`npm run test:docker` first runs `scripts/ensure-docker-ubuntu.sh`. That script verifies Docker is usable and, on Ubuntu 22.04 / 24.04 / 26.04, installs Docker CE via apt when it is missing. On other operating systems (macOS, Windows, non-Ubuntu Linux) or unsupported Ubuntu releases, it exits with a clear message and the suite stops before Mocha starts; install Docker yourself there.
-
-Check:
-
-- Docker is installed and running.
-- The current user can run `docker info`, or passwordless `sudo -n docker info` works.
-- If you are on supported Ubuntu, the user has `sudo` available so the ensure script can install Docker CE.
-- The image exists or can be pulled before running with `--network none`.
-- Override the image with `NODE_DOCKER_IMAGE` if needed.
+- Run `npx playwright install --with-deps chromium` once.
+- Each test starts its own Node-RED. To get a trace in `test-results/`, run the test with `npx playwright test --trace on`.
+- A missing editor coverage report fails the run. Run the whole command, for example `npm run test:ci`, not only the check script.

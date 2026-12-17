@@ -3,7 +3,7 @@
         "id": "edition2024-trip-comment",
         "type": "comment",
         "name": "Protobuf Editions: edition 2024",
-        "info": "This flow encodes and decodes an `Edition2024Type` message defined with `edition = \"2024\"`.\n\nEdition 2024 refines the feature defaults introduced by edition 2023; the message definition syntax is unchanged. See the official guide for what each edition changes.\n\nGuide: https://protobuf.dev/programming-guides/editions/\n\nThe protobuf-file config node points at:\n\n    node_modules/@pauldeng/node-red-contrib-protobuf/examples/protos/edition2024.proto\n\nThis relative path works when Node-RED runs from your user directory (for example `~/.node-red`). If the proto file fails to load, open the protobuf-file config node and enter the absolute path on your machine.",
+        "info": "This flow encodes and decodes a message of a schema with `edition = \"2024\"`.\n\nThe protobuf project made this schema from its proto3 test schema with the official upgrade tool. The bytes are the same as for proto3. The schema sets `features.field_presence = IMPLICIT` to keep the rules of proto3.\n\nGuide: https://protobuf.dev/programming-guides/editions/\n\nThe schema and the payload are from the official tests of the protobuf project, version 37.0:\n\n- Schema: https://github.com/protocolbuffers/protobuf/blob/v37.0/editions/golden/edition2024_transform/test_messages_proto3.proto\n- Sample StringRepeatedField: https://github.com/protocolbuffers/protobuf/blob/v37.0/conformance/binary_json_conformance_suite.cc#L3452\n\nThe protobuf-file node uses this path:\n\n    node_modules/@pauldeng/node-red-contrib-protobuf/examples/protos/edition2024/test_messages_proto3.proto\n\nThe path works when Node-RED runs in your user directory, for example `~/.node-red`. If the file does not load, open the protobuf-file node and enter the absolute path.",
         "x": 250,
         "y": 60,
         "wires": []
@@ -11,10 +11,18 @@
     {
         "id": "edition2024-trip-inject",
         "type": "inject",
-        "name": "send Edition2024Type payload",
+        "name": "send StringRepeatedField",
         "props": [
-            { "p": "payload", "v": "{\"name\":\"edition 2024 message\",\"count\":2024,\"tags\":[\"edition\",\"2024\"]}", "vt": "json" },
-            { "p": "topic", "v": "", "vt": "str" }
+            {
+                "p": "payload",
+                "v": "{\"repeatedString\":[\"Hello\",\"world\"]}",
+                "vt": "json"
+            },
+            {
+                "p": "topic",
+                "v": "",
+                "vt": "str"
+            }
         ],
         "repeat": "",
         "crontab": "",
@@ -23,27 +31,41 @@
         "topic": "",
         "x": 220,
         "y": 140,
-        "wires": [["edition2024-trip-encode"]]
+        "wires": [
+            [
+                "edition2024-trip-encode"
+            ]
+        ]
     },
     {
         "id": "edition2024-trip-encode",
         "type": "encode",
         "name": "",
         "protofile": "edition2024-trip-protofile",
-        "protoType": "Edition2024Type",
+        "protoType": "protobuf_test_messages.proto3.TestAllTypesProto3",
         "x": 460,
         "y": 140,
-        "wires": [["edition2024-trip-decode"]]
+        "wires": [
+            [
+                "edition2024-trip-decode"
+            ]
+        ],
+        "inputConversion": "protojson"
     },
     {
         "id": "edition2024-trip-decode",
         "type": "decode",
         "name": "",
         "protofile": "edition2024-trip-protofile",
-        "protoType": "Edition2024Type",
+        "protoType": "protobuf_test_messages.proto3.TestAllTypesProto3",
         "x": 650,
         "y": 140,
-        "wires": [["edition2024-trip-debug"]]
+        "wires": [
+            [
+                "edition2024-trip-debug"
+            ]
+        ],
+        "outputFormat": "protojson"
     },
     {
         "id": "edition2024-trip-debug",
@@ -64,7 +86,7 @@
     {
         "id": "edition2024-trip-protofile",
         "type": "protobuf-file",
-        "protopath": "node_modules/@pauldeng/node-red-contrib-protobuf/examples/protos/edition2024.proto",
+        "protopath": "node_modules/@pauldeng/node-red-contrib-protobuf/examples/protos/edition2024/test_messages_proto3.proto",
         "watchFile": false,
         "keepCase": false
     }

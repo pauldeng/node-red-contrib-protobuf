@@ -1,12 +1,18 @@
 #!/usr/bin/env node
 
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 
+// The fixtures come from the tag of the protobuf.js version that is installed, so that they match
+// the parser that the tests run against. The files are untrusted data: this script only copies
+// .proto and LICENSE files, and never runs anything from the clone.
 const repoRoot = path.resolve(__dirname, '..');
+const { version } = require('protobufjs/package.json');
+const tag = `protobufjs-v${version}`;
 const upstreamUrl = 'https://github.com/protobufjs/protobuf.js.git';
-const upstreamDir = path.join('/tmp', 'node-red-contrib-protobuf-protobufjs');
+const upstreamDir = fs.mkdtempSync(path.join(os.tmpdir(), 'node-red-contrib-protobuf-protobufjs-'));
 const upstreamDataDir = path.join(upstreamDir, 'tests', 'data');
 const fixtureDir = path.join(repoRoot, 'test', 'assets', 'protobufjs-tests-data');
 
@@ -65,9 +71,9 @@ const writeReadme = function (revision) {
 
 These fixtures mirror the \`.proto\` files from:
 
-https://github.com/protobufjs/protobuf.js/tree/master/tests/data
+https://github.com/protobufjs/protobuf.js/tree/${tag}/tests/data
 
-Imported upstream revision:
+Imported upstream tag \`${tag}\`, revision:
 
 \`${revision}\`
 
@@ -82,24 +88,21 @@ failures instead of omitting them.
   );
 };
 
-if (!fs.existsSync(upstreamDir)) {
-  run('git', ['clone', '--depth=1', upstreamUrl, upstreamDir], { stdio: 'inherit' });
+try {
+  run('git', ['clone', '--depth=1', '--branch', tag, upstreamUrl, upstreamDir], { stdio: 'inherit' });
+
+  const revision = run('git', ['rev-parse', 'HEAD'], { cwd: upstreamDir });
+
+  fs.rmSync(fixtureDir, { recursive: true, force: true });
+  fs.mkdirSync(fixtureDir, { recursive: true });
+
+  copyMatchingFiles(upstreamDataDir, fixtureDir, function (fileName) {
+    return fileName.endsWith('.proto') || fileName === 'LICENSE';
+  });
+  copyFile(path.join(upstreamDir, 'LICENSE'), path.join(fixtureDir, 'protobufjs-LICENSE'));
+  writeReadme(revision);
+  console.log(`Updated protobuf.js fixtures from ${tag} (${revision})`);
+  console.log(`Copied ${countProtoFiles(fixtureDir)} .proto files to ${path.relative(repoRoot, fixtureDir)}`);
+} finally {
+  fs.rmSync(upstreamDir, { recursive: true, force: true });
 }
-else {
-  run('git', ['fetch', '--depth=1', 'origin', 'master'], { cwd: upstreamDir, stdio: 'inherit' });
-  run('git', ['checkout', 'FETCH_HEAD'], { cwd: upstreamDir, stdio: 'inherit' });
-}
-
-const revision = run('git', ['rev-parse', 'HEAD'], { cwd: upstreamDir });
-
-fs.rmSync(fixtureDir, { recursive: true, force: true });
-fs.mkdirSync(fixtureDir, { recursive: true });
-
-copyMatchingFiles(upstreamDataDir, fixtureDir, function (fileName) {
-  return fileName.endsWith('.proto') || fileName === 'LICENSE';
-});
-copyFile(path.join(upstreamDir, 'LICENSE'), path.join(fixtureDir, 'protobufjs-LICENSE'));
-writeReadme(revision);
-
-console.log(`Updated protobuf.js fixtures from ${revision}`);
-console.log(`Copied ${countProtoFiles(fixtureDir)} .proto files to ${path.relative(repoRoot, fixtureDir)}`);

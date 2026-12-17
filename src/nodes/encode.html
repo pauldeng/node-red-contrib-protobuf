@@ -10,7 +10,7 @@
                 value: "",
                 type: "protobuf-file",
                 required: true,
-                label: "Proto file"
+                label: "Schema"
             },
             protoType: {
                 value: "",
@@ -19,8 +19,9 @@
             delimited: {
                 value: false
             },
+            // For a new node. A flow of version 2 has no value, and then the node uses "strict".
             inputConversion: {
-                value: "strict"
+                value: "protojson"
             },
             inputBytesType: {
                 value: "String"
@@ -32,69 +33,99 @@
         inputs: 1,
         outputs: 1,
         icon: "font-awesome/fa-compress",
-        inputLabels: "object",
+        inputLabels: "message",
         outputLabels: "protobuf buffer",
         label: function () {
             return this.name || "encode";
         },
         oneditprepare: function() {
-            [
-                ["inputConversion", "strict"],
-                ["inputBytesType", "String"],
-                ["validationFailure", "warn"]
-            ].forEach(function(option) {
-                var input = $("#node-input-" + option[0]);
-                if (input.val() === null || input.val() === "") {
-                    input.val(option[1]);
+            // A saved value that no option has (an old flow) shows the first option, which is the default.
+            $("#node-input-inputConversion, #node-input-validationFailure").each(function() {
+                if (this.selectedIndex === -1) {
+                    this.selectedIndex = 0;
+                }
+            });
+            // Suggest the types of the selected schema. A failure is silent, because free text works.
+            var select = $("#node-input-protofile");
+            var list = $("#node-input-protoType-list");
+            var latest = 0;
+            select.on("change", async function() {
+                var call = ++latest;
+                list.empty();
+                var schema = RED.nodes.node(select.val());
+                var types = [];
+                if (schema) {
+                    try {
+                        var reply = await $.ajax({
+                            method: "POST",
+                            url: "protobuf-file/types",
+                            contentType: "application/json",
+                            data: JSON.stringify({
+                                sourceType: schema.sourceType,
+                                protopath: schema.protopath,
+                                protocontent: schema.protocontent,
+                                keepCase: schema.keepCase
+                            })
+                        });
+                        types = reply.ok ? reply.types : [];
+                    }
+                    catch (error) {
+                        // Silent: the user can still type any name.
+                    }
+                }
+                if (call === latest) {
+                    list.empty().append(types.map(function(type) { return $("<option>").val(type); }));
                 }
             });
         }
     });
 </script>
 
+<style>
+    .protobuf-dialog .form-row > label { width: 120px; }
+    .protobuf-dialog .form-row > input[type=text],
+    .protobuf-dialog .form-row > select { width: calc(100% - 125px); }
+    .protobuf-dialog .form-row > input[type=checkbox] { width: auto; vertical-align: top; }
+    .protobuf-dialog .protobuf-note { margin-left: 4px; font-size: 12px; color: var(--red-ui-secondary-text-color); }
+    .protobuf-dialog .protobuf-hint { margin: -6px 0 12px 125px; font-size: 12px; color: var(--red-ui-secondary-text-color); }
+</style>
+
 <script type="text/html" data-template-name="encode">
-    <div class="form-row">
-        <label for="node-input-name"><i class="fa fa-tag"></i> Name</label>
-        <input type="text" id="node-input-name" placeholder="Optional display name">
-    </div>
-    <div class="form-row">
-        <label for="node-input-protofile"><i class="fa fa-file-code-o"></i> Proto file</label>
-        <input type="text" id="node-input-protofile">
-    </div>
-    <div class="form-row">
-        <label for="node-input-protoType"><i class="fa fa-cube"></i> Type</label>
-        <input type="text" id="node-input-protoType" placeholder="Example: package.Message">
-    </div>
-    <div class="form-tips" id="node-input-protobuf-type-tip">
-        When <code>msg.protobufType</code> is set, the value overrides this field.
-    </div>
-    <div class="form-row">
-        <label for="node-input-delimited"><i class="fa fa-list-ol"></i> Delimited</label>
-        <input type="checkbox" id="node-input-delimited" style="display: inline-block; width: auto; vertical-align: top;">
-        <span>Length-prefix each message (stream framing)</span>
-    </div>
-    <hr>
-    <div class="form-row"><b>Input options</b></div>
-    <div class="form-row" style="display: flex; align-items: center;">
-        <label for="node-input-inputConversion" style="width: 140px; flex: 0 0 140px; white-space: nowrap;"><i class="fa fa-exchange"></i> Input conversion</label>
-        <select id="node-input-inputConversion" style="width: 260px;">
-            <option value="strict">Strict</option>
-            <option value="fromObject">Convert plain object</option>
-        </select>
-    </div>
-    <div class="form-row" style="display: flex; align-items: center;">
-        <label for="node-input-inputBytesType" style="width: 140px; flex: 0 0 140px; white-space: nowrap;"><i class="fa fa-file-o"></i> Bytes</label>
-        <select id="node-input-inputBytesType" style="width: 260px;">
-            <option value="String">String (base64)</option>
-            <option value="Base64Url">String (base64url)</option>
-        </select>
-    </div>
-    <div class="form-row" style="display: flex; align-items: center;">
-        <label for="node-input-validationFailure" style="width: 140px; flex: 0 0 140px; white-space: nowrap;"><i class="fa fa-exclamation-triangle"></i> Invalid payload</label>
-        <select id="node-input-validationFailure" style="width: 260px;">
-            <option value="warn">Warn and drop</option>
-            <option value="error">Raise error</option>
-        </select>
+    <div class="protobuf-dialog">
+        <div class="form-row">
+            <label for="node-input-name">Name</label>
+            <input type="text" id="node-input-name" placeholder="Optional">
+        </div>
+        <div class="form-row">
+            <label for="node-input-protofile">Schema</label>
+            <input type="text" id="node-input-protofile">
+        </div>
+        <div class="form-row">
+            <label for="node-input-protoType">Type</label>
+            <input type="text" id="node-input-protoType" list="node-input-protoType-list" autocomplete="off" placeholder="package.Message">
+            <datalist id="node-input-protoType-list"></datalist>
+        </div>
+        <div class="protobuf-hint">Required, unless msg.protobufType supplies the type.</div>
+        <div class="form-row">
+            <label for="node-input-inputConversion">Input</label>
+            <select id="node-input-inputConversion">
+                <option value="strict">Strict</option>
+                <option value="fromObject">Convert plain object</option>
+                <option value="protojson">ProtoJSON (object or JSON text)</option>
+                <option value="textformat">Text Format (string)</option>
+            </select>
+        </div>
+        <div class="form-row">
+            <label for="node-input-delimited">Delimited</label>
+            <input type="checkbox" id="node-input-delimited"> <span class="protobuf-note">Write the length before each message</span>
+        </div>
+        <div class="form-row">
+            <label for="node-input-validationFailure">Invalid payload</label>
+            <select id="node-input-validationFailure">
+                <option value="warn">Warn and drop</option>
+                <option value="error">Raise error</option>
+            </select>
+        </div>
     </div>
 </script>
 
@@ -103,69 +134,69 @@ Encodes a JavaScript object into a protobuf binary buffer.
 
 ### Inputs
 
-: payload (object | array) : JavaScript object containing fields for the selected protobuf message type. With **Delimited** enabled, an array of objects is also accepted.
-: protobufType (string) : Optional protobuf message type name. This value overrides the configured message type.
+: payload (object | array | string) : The message. Text Format needs a string. ProtoJSON takes a JSON value or JSON text. With **Delimited**, an array of messages is also valid.
+: protobufType (string) : The message type name. It replaces the **Type** field.
 
 ### Outputs
 
-: payload (buffer) : Protobuf-encoded binary message.
-: protobufType (string) : Message type used for encoding.
+: payload (buffer) : The encoded message.
+: protobufType (string) : The message type that the node used.
 
-### Configuration
+### Options
 
-: Proto file (config) : Required protobuf-file configuration node.
-: Type (string) : Optional when `msg.protobufType` is set.
-: Delimited (boolean) : Prefixes each message with its byte length (protobuf.js `encodeDelimited`). Off by default.
+- **Schema**: The schema node. The **Type** list shows the message types of this schema. You can also type a name that is not in the list.
+- **Type**: The full name of the message, with its package, for example `protobuf_test_messages.proto3.TestAllTypesProto3`. The node needs a name from this field or from `msg.protobufType`.
 
-### Input options
+### Delimited
 
-: Input conversion (string) : **Strict** verifies the payload as supplied. **Convert plain object** uses protobuf.js fromObject before encoding, accepting JSON-friendly values such as enum names, base64 bytes strings, and string 64-bit integers.
-: Bytes (string) : **String (base64)** expects normal base64 strings for `bytes` fields. **String (base64url)** accepts URL-safe base64 strings such as `-_8`.
-: Invalid payload (string) : **Warn and drop** logs a warning and sends nothing. **Raise error** reports an error so Node-RED Catch nodes can handle invalid payloads.
+The node writes the byte length before each message. Use it for streams and files that hold many messages. Send an array to put many messages in one buffer. This array makes one buffer with two messages:
 
-### Details
+```json
+[ { "optionalString": "Hello, World!" }, { "repeatedString": ["Hello", "world"] } ]
+```
 
-The node verifies `msg.payload` against the selected protobuf message type and encodes it with protobuf.js.
+With **Delimited**, the outer array is always the list of messages. If **Type** is `google.protobuf.ListValue` or `google.protobuf.Value`, send `[ [1, 2] ]` for one message that holds the list `[1, 2]`.
 
-With **Input conversion** set to **Convert plain object**, the payload is first converted with protobuf.js `fromObject()`. This is useful when messages arrive from JSON sources where enums are strings, bytes fields are base64 or base64url strings, or 64-bit integers are decimal strings.
+Guide: [Streaming multiple messages](https://protobuf.dev/programming-guides/techniques/#streaming).
 
-msg.protobufType overrides the configured message type.
+### Input
 
-If the payload does not match the selected type, the node reports a warning and sends nothing by default. Set **Invalid payload** to **Raise error** when invalid messages should be handled by a Node-RED Catch node.
+The setting decides how the node reads `msg.payload`.
 
-With **Delimited** enabled, the payload may be a single object or an array of objects. Each object becomes one length-prefixed message and the output buffer contains them back to back - the framing used for streams and files of concatenated messages.
+- **Strict**: The node checks the object as it is. A node from a flow of version 2 uses this value if it has no other. A string for an enum or a 64-bit number is invalid. A string for a bytes field must be base64 or base64url. Both forms work, with or without padding.
+- **Convert plain object**: protobuf.js converts the object first. Enum names and strings for 64-bit numbers then become valid. Base64 text is also valid. For example, `{ "repeatedNestedEnum": ["FOO", "BAR", "BAZ"] }`, `{ "optionalInt64": "9223372036854775807" }`, and `{ "optionalBytes": "AQI=" }` are valid for the official proto3 test schema.
+- **ProtoJSON**: The default for a new node. The payload follows the ProtoJSON rules of Google. A bytes value is base64 text. For a `Buffer` in the payload, use **Strict** or **Convert plain object**. Write a 64-bit number above 2^53 as a string, such as `"9223372036854775807"`, also in JSON text. Without quotation marks it loses its low digits. Guide: [ProtoJSON format](https://protobuf.dev/programming-guides/json/).
+- **Text Format**: The payload is a string, for example `optional_int64: 9223372036854775807`. Write a 64-bit number without quotation marks. Write a bytes value as a quoted byte string, such as `optional_bytes: "\001\002"`. It is not base64. Guide: [Text Format specification](https://protobuf.dev/reference/protobuf/textformat-spec/).
+
+For ProtoJSON, a string payload is JSON text. The exceptions are the Google types that ProtoJSON writes as a string: `Timestamp`, `Duration`, `FieldMask`, `Value`, `StringValue`, `BytesValue`, `Int64Value`, `UInt64Value`, `FloatValue`, and `DoubleValue`. If **Type** is one of these, the string is the value itself. Thus this node accepts the ProtoJSON output of the decode node. To send JSON text for one of these types, put a JSON node before this node.
+
+With ProtoJSON, an unknown field, bad base64, or a missing required field is an invalid payload. With Text Format, an unknown field or a missing required field is invalid. The node does not find a missing required field inside a `google.protobuf.Any` value. With **Convert plain object**, bad base64 and a missing required field are invalid. Guide for **Convert plain object**: [protobuf.js Type.fromObject](https://protobufjs.github.io/protobuf.js/Type.html).
+
+### Invalid payload
+
+The setting decides what the node does when the payload does not fit the type. The text of the error gives the reason, for example `optionalInt32: integer expected`.
+
+- **Warn and drop**: The node writes a warning and sends nothing.
+- **Raise error**: The node reports an error. A Catch node can handle it.
+
+Guide: [Handling errors in Node-RED](https://nodered.org/docs/user-guide/handling-errors).
 
 > [!WARNING]
-> **false vs not set (proto3):** for plain proto3 scalar fields, sending the default value (`false`, `0`, `""`) produces the same bytes as not sending the field at all - the receiver cannot tell the difference, and the field will be missing after decode. Declare the field `optional` in proto3, or use a proto2 or Editions schema, when this distinction matters.
+> **false and not set (proto3):** for a plain proto3 field, the values `false`, `0`, and `""` are not written to the bytes. A decoder cannot tell them from a field that is not set. Declare the field `optional`, or use a proto2 or Edition schema, if you must tell the two apart.
 
 ### Example
 
-With message type `TestType` selected, this `msg.payload`:
+With the official test schema and the message type `protobuf_test_messages.proto3.TestAllTypesProto3`, this payload:
 
 ```json
-{
-    "timestamp": 1533295590569,
-    "foo": 1.5,
-    "bar": true,
-    "test": "hello"
-}
+{ "optionalString": "Hello, World!" }
 ```
 
-becomes a binary wire-format buffer such as `<Buffer 09 00 90 ca 9f f8 4f 76 42 ...>`.
-
-With **Delimited** enabled, an array becomes one buffer holding each message with its byte-length prefix:
-
-```json
-[
-    { "test": "first" },
-    { "test": "second" }
-]
-```
+becomes `<Buffer 72 0d 48 65 6c 6c 6f 2c 20 57 6f 72 6c 64 21>`. This is the sample [`HelloWorld`](https://github.com/protocolbuffers/protobuf/blob/v37.0/conformance/binary_json_conformance_suite.cc#L2481) of the protobuf conformance tests.
 
 ### References
 
-- [protobuf.js Type API](https://protobufjs.github.io/protobuf.js/Type.html) - the `verify`, `encode`, and `encodeDelimited` methods this node uses
-- [Protobuf encoding (wire format)](https://protobuf.dev/programming-guides/encoding/) - how messages are represented as bytes
-- [Streaming multiple messages](https://protobuf.dev/programming-guides/techniques/#streaming) - why length-delimited framing exists
-- [Field presence](https://protobuf.dev/programming-guides/field_presence/) - why proto3 default values disappear and how `optional` fixes it
+- [protobuf.js Type API](https://protobufjs.github.io/protobuf.js/Type.html) - the `verify`, `encode`, and `encodeDelimited` methods of this node
+- [Protobuf encoding](https://protobuf.dev/programming-guides/encoding/) - how a message becomes bytes
+- [Field presence](https://protobuf.dev/programming-guides/field_presence/) - why default values disappear, and how `optional` helps
 </script>

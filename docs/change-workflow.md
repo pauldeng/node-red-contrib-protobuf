@@ -1,70 +1,67 @@
 # Change Workflow
 
-Use this workflow for code, test, example, and documentation changes.
+Use this workflow for a change to code, tests, examples, or documents.
 
-## Before Editing
+## Before you edit
 
-1. Read `AGENTS.md`.
-2. Read the focused reference doc under `docs/`.
-3. Inspect the smallest source or test files needed.
-4. For structural questions, use CodeGraph when available.
-5. Use `rg` for literal text searches.
+1. Read [AGENTS.md](../AGENTS.md) and the document in `docs/` for your area.
+2. Read the smallest set of source and test files.
+3. Use CodeGraph for structure and `rg` for text.
 
-## Test-First Rule
+## Test first
 
-For behavior changes, add or update a failing focused test before changing runtime code. Keep the test close to the behavior:
+For a change in behavior, write a failing test, and see why it fails. Then change the code.
 
-- encode runtime behavior: `test/encode*.spec.js`
-- decode runtime behavior: `test/decode*.spec.js`
-- encode/decode interoperability: `test/options-roundtrip.spec.js` or `test/integrated.spec.js`
-- protofile behavior: `test/protofile*.spec.js`
-- editor UI and help: `test/ui/node-red-protobuf.spec.js`
-- package and real Node-RED integration: `test/docker/protofile-real-server.test.js`
+| Area | Test file |
+| --- | --- |
+| Encode or decode behavior and options | `test/runtime/nodes.test.js`, `defects.test.js`, `formats.test.js` |
+| Schema loading and reload | `test/runtime/descriptor.test.js`, `watch.test.js`, `endpoint.test.js` |
+| Examples | `test/runtime/examples.test.js` |
+| Output of 2.0.2 | `test/runtime/upgrade.test.js` and `test/assets/upgrade/changes.json` |
+| Dialogs and help | `test/ui/` |
+| Package layout and a real install | `scripts/smoke.js`, `test/docker/protofile-real-server.test.js` |
 
-For docs-only changes, no behavior test is required. Still run a lightweight sanity check such as `git diff --check`.
+Use `test/runtime/in-process.test.js` only for a case that a real Node-RED cannot cause. See [testing](testing.md).
 
-## Implementation
+A change to documents needs no behavior test. Run `npm run lint`. It runs the documentation check.
 
-- Keep the change narrow.
-- Match nearby CommonJS and Node-RED patterns.
-- Prefer protobuf.js APIs over manual protobuf handling.
-- Avoid unrelated refactors.
-- Do not rewrite generated fixtures unless the change intentionally updates them.
+## Change
 
-## Verification
+- Keep the change narrow. Do not refactor other code.
+- Use protobuf.js functions, not manual parsing.
+- Keep saved flows working: no saved field changes its name, its value, or its default.
+- If the output of a node changes, add the case to `test/assets/upgrade/changes.json` and write the change in `CHANGELOG.md`, with the action for the user.
+- If you add an option, follow the list in [architecture](architecture.md#editor).
 
-Use the smallest command that proves the change first, then broaden.
+## Verify
 
-```bash
-npm test -- --grep "<focused behavior>"
-npm test
-npm run lint
-npm run coverage
-```
+1. The focused test.
+2. `npm run test:ci`.
+3. `npm run test:full` for a change to the editor, a package file, or a schema loader.
+4. `git diff --check`.
 
-Add these when relevant:
+For a change to a dialog, look at the real dialog.
 
-```bash
-npm run test:ui
-npm run test:docker
-```
+## Documents
 
-For UI changes, inspect the rendered Node-RED dialog. Automated assertions alone are not enough for layout changes.
+- Write short sentences in simple English. One topic in each sentence. Active voice. Present tense. Use one word for one meaning.
+- Each fact has one home. Link to it from other places.
+- The editor help is the home of the option text. The README is for a user. `docs/` is for contributors.
+- Run `npm run lint` after you change a link, a path, or a command name.
 
-## Commit Discipline
+## Commit
 
-- Commit only when explicitly asked.
-- Check `git status --short` before staging.
-- Stage only files in scope.
-- Leave unrelated dirty or untracked files untouched.
-- Use a short subject and a body with the behavior, docs/UI impact, and verification.
+- Commit only when the owner asks.
+- Run `git status --short` before you stage. Stage only files of the change.
+- Write a short subject. In the body, write the effect on the runtime, the editor, and the documents, and the checks that you ran.
+- Add a line `BREAKING CHANGE:` for a change that needs action from a user.
+- Another model that is not the author reviews each commit before the owner approves it.
 
 Example:
 
 ```text
-feat: add decode bytes base64url output
+fix: report a missing required field in Convert plain object
 
-Expose String (base64url) in the decode Bytes dropdown and normalize protobuf.js base64 byte output to unpadded URL-safe base64.
-
-Update node help, README feature text, runtime coverage, and UI assertions.
+verify() reads default values, so the node encoded a default. It now
+checks toObject(message). The upgrade test lists the changed cases.
 ```

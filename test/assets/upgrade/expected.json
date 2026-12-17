@@ -1,0 +1,2870 @@
+{
+  "about": "Capture of the published package with protobufjs 8.7.0 in Node-RED 5. Encoding: Buffer = {$hex}, BigInt = {$bigint}, NaN/Infinity = {$number}, undefined = {$undefined}. Input uses {$hex} for Buffers. Messages with the same key order as sent. See README.md.",
+  "versions": {
+    "package": "2.0.2",
+    "protobufjs": "8.7.0",
+    "nodeRed": "5.0.11",
+    "node": "26.8.1"
+  },
+  "startup": {
+    "flow-2.0.2.json": [
+      {
+        "node": "pf:missing",
+        "level": 20,
+        "text": "Proto file could not be loaded. Error: ENOENT: no such file or directory, open '__ASSETS__/does-not-exist.proto'"
+      }
+    ],
+    "flow-legacy.json": []
+  },
+  "cases": {
+    "e01-strict-ok": {
+      "file": "flow-2.0.2.json",
+      "node": "encode",
+      "input": {
+        "payload": {
+          "color": 1,
+          "numbers": [
+            1,
+            2
+          ],
+          "labels": {
+            "a": 1
+          },
+          "data": "+/8=",
+          "big": 1234,
+          "ratio": 1.5,
+          "text": "hi"
+        }
+      },
+      "completed": true,
+      "outputs": [
+        {
+          "payload": {
+            "$hex": "0801120201021a050a016110012202fbff28d20931000000000000f83f3a026869"
+          },
+          "props": {
+            "protobufType": "OptionsType"
+          }
+        }
+      ],
+      "caught": [],
+      "logged": [],
+      "status": [
+        {
+          "fill": "green",
+          "shape": "dot",
+          "text": "Processed"
+        }
+      ],
+      "catchFired": false
+    },
+    "e02-strict-string-enum-warn": {
+      "file": "flow-2.0.2.json",
+      "node": "encode",
+      "input": {
+        "payload": {
+          "color": "GREEN"
+        }
+      },
+      "completed": true,
+      "outputs": [],
+      "caught": [],
+      "logged": [
+        {
+          "level": "warn",
+          "text": "Message is not valid under selected message type."
+        }
+      ],
+      "status": [
+        {
+          "fill": "yellow",
+          "shape": "dot",
+          "text": "Message invalid"
+        }
+      ],
+      "catchFired": false,
+      "knownDefect": "B7"
+    },
+    "e03-strict-invalid-error": {
+      "file": "flow-2.0.2.json",
+      "node": "encode",
+      "input": {
+        "payload": {
+          "color": "GREEN"
+        }
+      },
+      "completed": true,
+      "outputs": [],
+      "caught": [
+        "Error: Message is not valid under selected message type."
+      ],
+      "logged": [],
+      "status": [
+        {
+          "fill": "red",
+          "shape": "dot",
+          "text": "Message invalid"
+        }
+      ],
+      "catchFired": true,
+      "knownDefect": "B7"
+    },
+    "e04-fromobject-full": {
+      "file": "flow-2.0.2.json",
+      "node": "encode",
+      "input": {
+        "payload": {
+          "color": "GREEN",
+          "numbers": [
+            1,
+            2,
+            3
+          ],
+          "labels": {
+            "a": 1,
+            "b": 2
+          },
+          "data": "+/8=",
+          "big": "9007199254740993",
+          "ratio": 1.5,
+          "text": "hi",
+          "chunks": [
+            "AQI=",
+            "Aw=="
+          ],
+          "data_by_name": {
+            "k": "+/8="
+          },
+          "nested": {
+            "data": "+/8="
+          },
+          "nested_items": [
+            {
+              "data": "AQ=="
+            }
+          ],
+          "nested_by_name": {
+            "n": {
+              "data": "Ag=="
+            }
+          }
+        }
+      },
+      "completed": true,
+      "outputs": [
+        {
+          "payload": {
+            "$hex": "080112030102031a050a016110011a050a016210022202fbff28818080808080801031000000000000f83f3a0268694a0201024a01035a040a02fbff"
+          },
+          "props": {
+            "protobufType": "OptionsType"
+          }
+        }
+      ],
+      "caught": [],
+      "logged": [],
+      "status": [
+        {
+          "fill": "green",
+          "shape": "dot",
+          "text": "Processed"
+        }
+      ],
+      "catchFired": false
+    },
+    "e05-fromobject-base64url": {
+      "file": "flow-2.0.2.json",
+      "node": "encode",
+      "input": {
+        "payload": {
+          "data": "-_8",
+          "chunks": [
+            "-_8",
+            "_-8"
+          ],
+          "data_by_name": {
+            "k": "-_8"
+          },
+          "nested": {
+            "data": "-_8"
+          },
+          "nested_items": [
+            {
+              "data": "-_8"
+            }
+          ],
+          "nested_by_name": {
+            "n": {
+              "data": "-_8"
+            }
+          }
+        }
+      },
+      "completed": true,
+      "outputs": [
+        {
+          "payload": {
+            "$hex": "2202fbff4a02fbff4a02ffef5a040a02fbff"
+          },
+          "props": {
+            "protobufType": "OptionsType"
+          }
+        }
+      ],
+      "caught": [],
+      "logged": [],
+      "status": [
+        {
+          "fill": "green",
+          "shape": "dot",
+          "text": "Processed"
+        }
+      ],
+      "catchFired": false
+    },
+    "e06-strict-base64url": {
+      "file": "flow-2.0.2.json",
+      "node": "encode",
+      "input": {
+        "payload": {
+          "data": "-_8",
+          "chunks": [
+            "-_8"
+          ],
+          "nested": {
+            "data": "-_8"
+          },
+          "nested_items": [
+            {
+              "data": "-_8"
+            }
+          ],
+          "data_by_name": {
+            "k": "-_8"
+          }
+        }
+      },
+      "completed": true,
+      "outputs": [
+        {
+          "payload": {
+            "$hex": "2202fbff4a02fbff5a040a02fbff"
+          },
+          "props": {
+            "protobufType": "OptionsType"
+          }
+        }
+      ],
+      "caught": [],
+      "logged": [],
+      "status": [
+        {
+          "fill": "green",
+          "shape": "dot",
+          "text": "Processed"
+        }
+      ],
+      "catchFired": false
+    },
+    "e07-strict-string-urlalphabet": {
+      "file": "flow-2.0.2.json",
+      "node": "encode",
+      "input": {
+        "payload": {
+          "data": "-_8"
+        }
+      },
+      "completed": true,
+      "outputs": [
+        {
+          "payload": {
+            "$hex": "2202fbff"
+          },
+          "props": {
+            "protobufType": "OptionsType"
+          }
+        }
+      ],
+      "caught": [],
+      "logged": [],
+      "status": [
+        {
+          "fill": "green",
+          "shape": "dot",
+          "text": "Processed"
+        }
+      ],
+      "catchFired": false
+    },
+    "e08-delimited-array": {
+      "file": "flow-2.0.2.json",
+      "node": "encode",
+      "input": {
+        "payload": [
+          {
+            "numbers": [
+              1
+            ]
+          },
+          {
+            "text": "b"
+          },
+          {
+            "color": 1
+          }
+        ]
+      },
+      "completed": true,
+      "outputs": [
+        {
+          "payload": {
+            "$hex": "03120101033a0162020801"
+          },
+          "props": {
+            "protobufType": "OptionsType"
+          }
+        }
+      ],
+      "caught": [],
+      "logged": [],
+      "status": [
+        {
+          "fill": "green",
+          "shape": "dot",
+          "text": "Processed"
+        }
+      ],
+      "catchFired": false
+    },
+    "e09-delimited-single-object": {
+      "file": "flow-2.0.2.json",
+      "node": "encode",
+      "input": {
+        "payload": {
+          "text": "only"
+        }
+      },
+      "completed": true,
+      "outputs": [
+        {
+          "payload": {
+            "$hex": "063a046f6e6c79"
+          },
+          "props": {
+            "protobufType": "OptionsType"
+          }
+        }
+      ],
+      "caught": [],
+      "logged": [],
+      "status": [
+        {
+          "fill": "green",
+          "shape": "dot",
+          "text": "Processed"
+        }
+      ],
+      "catchFired": false
+    },
+    "e10-delimited-invalid-warn": {
+      "file": "flow-2.0.2.json",
+      "node": "encode",
+      "input": {
+        "payload": [
+          {
+            "numbers": [
+              1
+            ]
+          },
+          {
+            "color": "BAD"
+          }
+        ]
+      },
+      "completed": true,
+      "outputs": [],
+      "caught": [],
+      "logged": [
+        {
+          "level": "warn",
+          "text": "Message at index 1 is not valid under selected message type."
+        }
+      ],
+      "status": [
+        {
+          "fill": "yellow",
+          "shape": "dot",
+          "text": "Message invalid"
+        }
+      ],
+      "catchFired": false,
+      "knownDefect": "B7"
+    },
+    "e11-delimited-invalid-error": {
+      "file": "flow-2.0.2.json",
+      "node": "encode",
+      "input": {
+        "payload": [
+          {
+            "numbers": [
+              1
+            ]
+          },
+          {
+            "color": "BAD"
+          }
+        ]
+      },
+      "completed": true,
+      "outputs": [],
+      "caught": [
+        "Error: Message at index 1 is not valid under selected message type."
+      ],
+      "logged": [],
+      "status": [
+        {
+          "fill": "red",
+          "shape": "dot",
+          "text": "Message invalid"
+        }
+      ],
+      "catchFired": true,
+      "knownDefect": "B7"
+    },
+    "e12-delimited-fromobject-urlbytes": {
+      "file": "flow-2.0.2.json",
+      "node": "encode",
+      "input": {
+        "payload": [
+          {
+            "data": "-_8"
+          },
+          {
+            "data": "_-8"
+          }
+        ]
+      },
+      "completed": true,
+      "outputs": [
+        {
+          "payload": {
+            "$hex": "042202fbff042202ffef"
+          },
+          "props": {
+            "protobufType": "OptionsType"
+          }
+        }
+      ],
+      "caught": [],
+      "logged": [],
+      "status": [
+        {
+          "fill": "green",
+          "shape": "dot",
+          "text": "Processed"
+        }
+      ],
+      "catchFired": false
+    },
+    "e13-inline-fromobject": {
+      "file": "flow-2.0.2.json",
+      "node": "encode",
+      "input": {
+        "payload": {
+          "name": "x",
+          "big": "9007199254740993",
+          "data": "AQID",
+          "ids": [
+            1,
+            2
+          ]
+        }
+      },
+      "completed": true,
+      "outputs": [
+        {
+          "payload": {
+            "$hex": "0a01781081808080808080101a0301020322020102"
+          },
+          "props": {
+            "protobufType": "InlineType"
+          }
+        }
+      ],
+      "caught": [],
+      "logged": [],
+      "status": [
+        {
+          "fill": "green",
+          "shape": "dot",
+          "text": "Processed"
+        }
+      ],
+      "catchFired": false
+    },
+    "e14-inline-strict": {
+      "file": "flow-2.0.2.json",
+      "node": "encode",
+      "input": {
+        "payload": {
+          "name": "x",
+          "big": 7,
+          "ids": [
+            3
+          ]
+        }
+      },
+      "completed": true,
+      "outputs": [
+        {
+          "payload": {
+            "$hex": "0a01781007220103"
+          },
+          "props": {
+            "protobufType": "InlineType"
+          }
+        }
+      ],
+      "caught": [],
+      "logged": [],
+      "status": [
+        {
+          "fill": "green",
+          "shape": "dot",
+          "text": "Processed"
+        }
+      ],
+      "catchFired": false
+    },
+    "e15-keepcase-true-file": {
+      "file": "flow-2.0.2.json",
+      "node": "encode",
+      "input": {
+        "payload": {
+          "timestamp": 1.5,
+          "foo": 2,
+          "bar": true,
+          "test": "t",
+          "no_more_snake_case": true
+        }
+      },
+      "completed": true,
+      "outputs": [
+        {
+          "payload": {
+            "$hex": "09000000000000f83f150000004018012201742801"
+          },
+          "props": {
+            "protobufType": "TestType"
+          }
+        }
+      ],
+      "caught": [],
+      "logged": [],
+      "status": [
+        {
+          "fill": "green",
+          "shape": "dot",
+          "text": "Processed"
+        }
+      ],
+      "catchFired": false
+    },
+    "e16-keepcase-false-file-camel": {
+      "file": "flow-2.0.2.json",
+      "node": "encode",
+      "input": {
+        "payload": {
+          "timestamp": 1.5,
+          "noMoreSnakeCase": true
+        }
+      },
+      "completed": true,
+      "outputs": [
+        {
+          "payload": {
+            "$hex": "09000000000000f83f2801"
+          },
+          "props": {
+            "protobufType": "TestType"
+          }
+        }
+      ],
+      "caught": [],
+      "logged": [],
+      "status": [
+        {
+          "fill": "green",
+          "shape": "dot",
+          "text": "Processed"
+        }
+      ],
+      "catchFired": false
+    },
+    "e17-keepcase-false-file-snake-key": {
+      "file": "flow-2.0.2.json",
+      "node": "encode",
+      "input": {
+        "payload": {
+          "timestamp": 1.5,
+          "no_more_snake_case": true
+        }
+      },
+      "completed": true,
+      "outputs": [
+        {
+          "payload": {
+            "$hex": "09000000000000f83f"
+          },
+          "props": {
+            "protobufType": "TestType"
+          }
+        }
+      ],
+      "caught": [],
+      "logged": [],
+      "status": [
+        {
+          "fill": "green",
+          "shape": "dot",
+          "text": "Processed"
+        }
+      ],
+      "catchFired": false
+    },
+    "e18-keepcase-inline": {
+      "file": "flow-2.0.2.json",
+      "node": "encode",
+      "input": {
+        "payload": {
+          "snake_name": "s"
+        }
+      },
+      "completed": true,
+      "outputs": [
+        {
+          "payload": {
+            "$hex": "0a0173"
+          },
+          "props": {
+            "protobufType": "KeepType"
+          }
+        }
+      ],
+      "caught": [],
+      "logged": [],
+      "status": [
+        {
+          "fill": "green",
+          "shape": "dot",
+          "text": "Processed"
+        }
+      ],
+      "catchFired": false
+    },
+    "e19-proto2-missing-required-strict": {
+      "file": "flow-2.0.2.json",
+      "node": "encode",
+      "input": {
+        "payload": {
+          "note": "n"
+        }
+      },
+      "completed": true,
+      "outputs": [],
+      "caught": [],
+      "logged": [
+        {
+          "level": "warn",
+          "text": "Message is not valid under selected message type."
+        }
+      ],
+      "status": [
+        {
+          "fill": "yellow",
+          "shape": "dot",
+          "text": "Message invalid"
+        }
+      ],
+      "catchFired": false,
+      "knownDefect": "B7"
+    },
+    "e20-proto2-missing-required-fromobject": {
+      "file": "flow-2.0.2.json",
+      "node": "encode",
+      "input": {
+        "payload": {
+          "note": "n"
+        }
+      },
+      "completed": true,
+      "outputs": [
+        {
+          "payload": {
+            "$hex": "0a0012016e"
+          },
+          "props": {
+            "protobufType": "Proto2Type"
+          }
+        }
+      ],
+      "caught": [],
+      "logged": [],
+      "status": [
+        {
+          "fill": "green",
+          "shape": "dot",
+          "text": "Processed"
+        }
+      ],
+      "catchFired": false,
+      "knownDefect": "B9"
+    },
+    "e21-proto2-missing-required-fromobject-error": {
+      "file": "flow-2.0.2.json",
+      "node": "encode",
+      "input": {
+        "payload": {
+          "note": "n"
+        }
+      },
+      "completed": true,
+      "outputs": [
+        {
+          "payload": {
+            "$hex": "0a0012016e"
+          },
+          "props": {
+            "protobufType": "Proto2Type"
+          }
+        }
+      ],
+      "caught": [],
+      "logged": [],
+      "status": [
+        {
+          "fill": "green",
+          "shape": "dot",
+          "text": "Processed"
+        }
+      ],
+      "catchFired": false,
+      "knownDefect": "B9"
+    },
+    "e22-proto2-ok": {
+      "file": "flow-2.0.2.json",
+      "node": "encode",
+      "input": {
+        "payload": {
+          "name": "n",
+          "tags": [
+            "a",
+            "b"
+          ]
+        }
+      },
+      "completed": true,
+      "outputs": [
+        {
+          "payload": {
+            "$hex": "0a016e220161220162"
+          },
+          "props": {
+            "protobufType": "Proto2Type"
+          }
+        }
+      ],
+      "caught": [],
+      "logged": [],
+      "status": [
+        {
+          "fill": "green",
+          "shape": "dot",
+          "text": "Processed"
+        }
+      ],
+      "catchFired": false
+    },
+    "e23-empty-type": {
+      "file": "flow-2.0.2.json",
+      "node": "encode",
+      "input": {
+        "payload": {
+          "text": "x"
+        }
+      },
+      "completed": true,
+      "outputs": [],
+      "caught": [],
+      "logged": [
+        {
+          "level": "warn",
+          "text": "Message is not valid under selected message type. messageType.verify is not a function"
+        }
+      ],
+      "status": [
+        {
+          "fill": "yellow",
+          "shape": "dot",
+          "text": "Message invalid"
+        }
+      ],
+      "catchFired": false,
+      "knownDefect": "B4"
+    },
+    "e24-missing-type-property": {
+      "file": "flow-2.0.2.json",
+      "node": "encode",
+      "input": {
+        "payload": {
+          "text": "x"
+        }
+      },
+      "completed": true,
+      "outputs": [],
+      "caught": [
+        "Error: No protobuf type supplied!"
+      ],
+      "logged": [],
+      "status": [
+        {
+          "fill": "red",
+          "shape": "dot",
+          "text": "Protobuf type missing"
+        }
+      ],
+      "catchFired": true
+    },
+    "e25-unknown-type": {
+      "file": "flow-2.0.2.json",
+      "node": "encode",
+      "input": {
+        "payload": {
+          "text": "x"
+        }
+      },
+      "completed": true,
+      "outputs": [],
+      "caught": [],
+      "logged": [
+        {
+          "level": "warn",
+          "text": "Problem while looking up the message type \"NoSuchType\" in __ASSETS__/options.proto. Available types: OptionsType. Error: no such type: NoSuchType"
+        }
+      ],
+      "status": [
+        {
+          "fill": "yellow",
+          "shape": "dot",
+          "text": "Message type not found"
+        }
+      ],
+      "catchFired": false
+    },
+    "e26-msg-type-override": {
+      "file": "flow-2.0.2.json",
+      "node": "encode",
+      "input": {
+        "payload": {
+          "data": "AQ=="
+        },
+        "protobufType": "OptionsType.Nested"
+      },
+      "completed": true,
+      "outputs": [
+        {
+          "payload": {
+            "$hex": "0a0101"
+          },
+          "props": {
+            "protobufType": "OptionsType.Nested"
+          }
+        }
+      ],
+      "caught": [],
+      "logged": [],
+      "status": [
+        {
+          "fill": "green",
+          "shape": "dot",
+          "text": "Processed"
+        }
+      ],
+      "catchFired": false
+    },
+    "e27-invalid-base64": {
+      "file": "flow-2.0.2.json",
+      "node": "encode",
+      "input": {
+        "payload": {
+          "data": "!!!"
+        }
+      },
+      "completed": true,
+      "outputs": [],
+      "caught": [],
+      "logged": [
+        {
+          "level": "warn",
+          "text": "Message is not valid under selected message type. invalid encoding"
+        }
+      ],
+      "status": [
+        {
+          "fill": "yellow",
+          "shape": "dot",
+          "text": "Message invalid"
+        }
+      ],
+      "catchFired": false
+    },
+    "e28-protofile-missing": {
+      "file": "flow-2.0.2.json",
+      "node": "encode",
+      "input": {
+        "payload": {
+          "text": "x"
+        }
+      },
+      "completed": true,
+      "outputs": [],
+      "caught": [
+        "Error: No .proto types loaded! Check that the file exists and that node-red has permission to access it."
+      ],
+      "logged": [],
+      "status": [
+        {
+          "fill": "red",
+          "shape": "dot",
+          "text": "Protofile not ready"
+        }
+      ],
+      "catchFired": true
+    },
+    "e29-multi-path-file": {
+      "file": "flow-2.0.2.json",
+      "node": "encode",
+      "input": {
+        "payload": {
+          "name": "multi"
+        }
+      },
+      "completed": true,
+      "outputs": [
+        {
+          "payload": {
+            "$hex": "0a056d756c7469"
+          },
+          "props": {
+            "protobufType": "Proto2Type"
+          }
+        }
+      ],
+      "caught": [],
+      "logged": [],
+      "status": [
+        {
+          "fill": "green",
+          "shape": "dot",
+          "text": "Processed"
+        }
+      ],
+      "catchFired": false
+    },
+    "e30-payload-not-object": {
+      "file": "flow-2.0.2.json",
+      "node": "encode",
+      "input": {
+        "payload": "text"
+      },
+      "completed": true,
+      "outputs": [],
+      "caught": [],
+      "logged": [
+        {
+          "level": "warn",
+          "text": "Message is not valid under selected message type."
+        }
+      ],
+      "status": [
+        {
+          "fill": "yellow",
+          "shape": "dot",
+          "text": "Message invalid"
+        }
+      ],
+      "catchFired": false,
+      "knownDefect": "B7"
+    },
+    "e32-strict-invalid-base64": {
+      "file": "flow-2.0.2.json",
+      "node": "encode",
+      "input": {
+        "payload": {
+          "data": "!!!"
+        }
+      },
+      "completed": true,
+      "outputs": [
+        {
+          "payload": {
+            "$hex": "2200"
+          },
+          "props": {
+            "protobufType": "OptionsType"
+          }
+        }
+      ],
+      "caught": [],
+      "logged": [],
+      "status": [
+        {
+          "fill": "green",
+          "shape": "dot",
+          "text": "Processed"
+        }
+      ],
+      "catchFired": false,
+      "knownDefect": "B6"
+    },
+    "e33-strict-invalid-base64-base64url-mode": {
+      "file": "flow-2.0.2.json",
+      "node": "encode",
+      "input": {
+        "payload": {
+          "data": "!!!"
+        }
+      },
+      "completed": true,
+      "outputs": [
+        {
+          "payload": {
+            "$hex": "2200"
+          },
+          "props": {
+            "protobufType": "OptionsType"
+          }
+        }
+      ],
+      "caught": [],
+      "logged": [],
+      "status": [
+        {
+          "fill": "green",
+          "shape": "dot",
+          "text": "Processed"
+        }
+      ],
+      "catchFired": false,
+      "knownDefect": "B6"
+    },
+    "e31-fromobject-wrong-type": {
+      "file": "flow-2.0.2.json",
+      "node": "encode",
+      "input": {
+        "payload": {
+          "numbers": "x"
+        }
+      },
+      "completed": true,
+      "outputs": [],
+      "caught": [],
+      "logged": [
+        {
+          "level": "warn",
+          "text": "Message is not valid under selected message type. .OptionsType.numbers: array expected"
+        }
+      ],
+      "status": [
+        {
+          "fill": "yellow",
+          "shape": "dot",
+          "text": "Message invalid"
+        }
+      ],
+      "catchFired": false
+    },
+    "d01-defaults": {
+      "file": "flow-2.0.2.json",
+      "node": "decode",
+      "input": {
+        "payload": {
+          "$hex": "0801120204051a050a016110012202fbff2881808080808080103100000000000004403a0268694a0201025a040a02fbff"
+        }
+      },
+      "completed": true,
+      "outputs": [
+        {
+          "payload": {
+            "color": "GREEN",
+            "numbers": [
+              4,
+              5
+            ],
+            "labels": {
+              "a": 1
+            },
+            "data": "+/8=",
+            "big": "9007199254740993",
+            "ratio": 2.5,
+            "text": "hi",
+            "chunks": [
+              "AQI="
+            ],
+            "nested": {
+              "data": "+/8="
+            }
+          },
+          "props": {
+            "protobufType": "OptionsType"
+          }
+        }
+      ],
+      "caught": [],
+      "logged": [],
+      "status": [
+        {
+          "fill": "green",
+          "shape": "dot",
+          "text": "Processed"
+        }
+      ],
+      "catchFired": false
+    },
+    "d02-enum-number-long-number-bytes-array": {
+      "file": "flow-2.0.2.json",
+      "node": "decode",
+      "input": {
+        "payload": {
+          "$hex": "0801120204051a050a016110012202fbff2881808080808080103100000000000004403a0268694a0201025a040a02fbff"
+        }
+      },
+      "completed": true,
+      "outputs": [
+        {
+          "payload": {
+            "color": 1,
+            "numbers": [
+              4,
+              5
+            ],
+            "labels": {
+              "a": 1
+            },
+            "data": [
+              251,
+              255
+            ],
+            "big": 9007199254740992,
+            "ratio": 2.5,
+            "text": "hi",
+            "chunks": [
+              [
+                1,
+                2
+              ]
+            ],
+            "nested": {
+              "data": [
+                251,
+                255
+              ]
+            }
+          },
+          "props": {
+            "protobufType": "OptionsType"
+          }
+        }
+      ],
+      "caught": [],
+      "logged": [],
+      "status": [
+        {
+          "fill": "green",
+          "shape": "dot",
+          "text": "Processed"
+        }
+      ],
+      "catchFired": false
+    },
+    "d03-long-bigint-bytes-buffer": {
+      "file": "flow-2.0.2.json",
+      "node": "decode",
+      "input": {
+        "payload": {
+          "$hex": "0801120204051a050a016110012202fbff2881808080808080103100000000000004403a0268694a0201025a040a02fbff"
+        }
+      },
+      "completed": true,
+      "outputs": [
+        {
+          "payload": {
+            "color": "GREEN",
+            "numbers": [
+              4,
+              5
+            ],
+            "labels": {
+              "a": 1
+            },
+            "data": {
+              "$hex": "fbff"
+            },
+            "big": {
+              "$bigint": "9007199254740993"
+            },
+            "ratio": 2.5,
+            "text": "hi",
+            "chunks": [
+              {
+                "$hex": "0102"
+              }
+            ],
+            "nested": {
+              "data": {
+                "$hex": "fbff"
+              }
+            }
+          },
+          "props": {
+            "protobufType": "OptionsType"
+          }
+        }
+      ],
+      "caught": [],
+      "logged": [],
+      "status": [
+        {
+          "fill": "green",
+          "shape": "dot",
+          "text": "Processed"
+        }
+      ],
+      "catchFired": false
+    },
+    "d04-long-long-bytes-base64url": {
+      "file": "flow-2.0.2.json",
+      "node": "decode",
+      "input": {
+        "payload": {
+          "$hex": "0801120204051a050a016110012202fbff2881808080808080103100000000000004403a0268694a0201025a040a02fbff"
+        }
+      },
+      "completed": true,
+      "outputs": [
+        {
+          "payload": {
+            "color": "GREEN",
+            "numbers": [
+              4,
+              5
+            ],
+            "labels": {
+              "a": 1
+            },
+            "data": "-_8",
+            "big": {
+              "low": 1,
+              "high": 2097152,
+              "unsigned": false
+            },
+            "ratio": 2.5,
+            "text": "hi",
+            "chunks": [
+              "AQI"
+            ],
+            "nested": {
+              "data": "-_8"
+            }
+          },
+          "props": {
+            "protobufType": "OptionsType"
+          }
+        }
+      ],
+      "caught": [],
+      "logged": [],
+      "status": [
+        {
+          "fill": "green",
+          "shape": "dot",
+          "text": "Processed"
+        }
+      ],
+      "catchFired": false
+    },
+    "d05-nested-bytes-base64url": {
+      "file": "flow-2.0.2.json",
+      "node": "decode",
+      "input": {
+        "payload": {
+          "$hex": "4a0201024a01035a040a02fbff"
+        }
+      },
+      "completed": true,
+      "outputs": [
+        {
+          "payload": {
+            "chunks": [
+              "AQI",
+              "Aw"
+            ],
+            "nested": {
+              "data": "-_8"
+            }
+          },
+          "props": {
+            "protobufType": "OptionsType"
+          }
+        }
+      ],
+      "caught": [],
+      "logged": [],
+      "status": [
+        {
+          "fill": "green",
+          "shape": "dot",
+          "text": "Processed"
+        }
+      ],
+      "catchFired": false
+    },
+    "d06-nested-bytes-base64": {
+      "file": "flow-2.0.2.json",
+      "node": "decode",
+      "input": {
+        "payload": {
+          "$hex": "4a0201024a01035a040a02fbff"
+        }
+      },
+      "completed": true,
+      "outputs": [
+        {
+          "payload": {
+            "chunks": [
+              "AQI=",
+              "Aw=="
+            ],
+            "nested": {
+              "data": "+/8="
+            }
+          },
+          "props": {
+            "protobufType": "OptionsType"
+          }
+        }
+      ],
+      "caught": [],
+      "logged": [],
+      "status": [
+        {
+          "fill": "green",
+          "shape": "dot",
+          "text": "Processed"
+        }
+      ],
+      "catchFired": false
+    },
+    "d07-defaults-true-empty": {
+      "file": "flow-2.0.2.json",
+      "node": "decode",
+      "input": {
+        "payload": {
+          "$hex": ""
+        }
+      },
+      "completed": true,
+      "outputs": [
+        {
+          "payload": {
+            "numbers": [],
+            "chunks": [],
+            "nestedItems": [],
+            "labels": {},
+            "dataByName": {},
+            "nestedByName": {},
+            "color": "RED",
+            "data": "",
+            "big": "0",
+            "ratio": 0,
+            "nested": null
+          },
+          "props": {
+            "protobufType": "OptionsType"
+          }
+        }
+      ],
+      "caught": [],
+      "logged": [],
+      "status": [
+        {
+          "fill": "green",
+          "shape": "dot",
+          "text": "Processed"
+        }
+      ],
+      "catchFired": false
+    },
+    "d08-arrays-objects-empty": {
+      "file": "flow-2.0.2.json",
+      "node": "decode",
+      "input": {
+        "payload": {
+          "$hex": ""
+        }
+      },
+      "completed": true,
+      "outputs": [
+        {
+          "payload": {
+            "numbers": [],
+            "chunks": [],
+            "nestedItems": [],
+            "labels": {},
+            "dataByName": {},
+            "nestedByName": {}
+          },
+          "props": {
+            "protobufType": "OptionsType"
+          }
+        }
+      ],
+      "caught": [],
+      "logged": [],
+      "status": [
+        {
+          "fill": "green",
+          "shape": "dot",
+          "text": "Processed"
+        }
+      ],
+      "catchFired": false
+    },
+    "d09-arrays-only-empty": {
+      "file": "flow-2.0.2.json",
+      "node": "decode",
+      "input": {
+        "payload": {
+          "$hex": ""
+        }
+      },
+      "completed": true,
+      "outputs": [
+        {
+          "payload": {
+            "numbers": [],
+            "chunks": [],
+            "nestedItems": []
+          },
+          "props": {
+            "protobufType": "OptionsType"
+          }
+        }
+      ],
+      "caught": [],
+      "logged": [],
+      "status": [
+        {
+          "fill": "green",
+          "shape": "dot",
+          "text": "Processed"
+        }
+      ],
+      "catchFired": false
+    },
+    "d10-objects-only-empty": {
+      "file": "flow-2.0.2.json",
+      "node": "decode",
+      "input": {
+        "payload": {
+          "$hex": ""
+        }
+      },
+      "completed": true,
+      "outputs": [
+        {
+          "payload": {
+            "labels": {},
+            "dataByName": {},
+            "nestedByName": {}
+          },
+          "props": {
+            "protobufType": "OptionsType"
+          }
+        }
+      ],
+      "caught": [],
+      "logged": [],
+      "status": [
+        {
+          "fill": "green",
+          "shape": "dot",
+          "text": "Processed"
+        }
+      ],
+      "catchFired": false
+    },
+    "d11-oneofs-text": {
+      "file": "flow-2.0.2.json",
+      "node": "decode",
+      "input": {
+        "payload": {
+          "$hex": "0801120204051a050a016110012202fbff2881808080808080103100000000000004403a0268694a0201025a040a02fbff"
+        }
+      },
+      "completed": true,
+      "outputs": [
+        {
+          "payload": {
+            "color": "GREEN",
+            "numbers": [
+              4,
+              5
+            ],
+            "labels": {
+              "a": 1
+            },
+            "data": "+/8=",
+            "big": "9007199254740993",
+            "ratio": 2.5,
+            "text": "hi",
+            "choice": "text",
+            "chunks": [
+              "AQI="
+            ],
+            "nested": {
+              "data": "+/8="
+            }
+          },
+          "props": {
+            "protobufType": "OptionsType"
+          }
+        }
+      ],
+      "caught": [],
+      "logged": [],
+      "status": [
+        {
+          "fill": "green",
+          "shape": "dot",
+          "text": "Processed"
+        }
+      ],
+      "catchFired": false
+    },
+    "d12-oneofs-count": {
+      "file": "flow-2.0.2.json",
+      "node": "decode",
+      "input": {
+        "payload": {
+          "$hex": "4009"
+        }
+      },
+      "completed": true,
+      "outputs": [
+        {
+          "payload": {
+            "count": 9,
+            "choice": "count"
+          },
+          "props": {
+            "protobufType": "OptionsType"
+          }
+        }
+      ],
+      "caught": [],
+      "logged": [],
+      "status": [
+        {
+          "fill": "green",
+          "shape": "dot",
+          "text": "Processed"
+        }
+      ],
+      "catchFired": false
+    },
+    "d13-json-nan": {
+      "file": "flow-2.0.2.json",
+      "node": "decode",
+      "input": {
+        "payload": {
+          "$hex": "280531000000000000f87f"
+        }
+      },
+      "completed": true,
+      "outputs": [
+        {
+          "payload": {
+            "big": "5",
+            "ratio": "NaN"
+          },
+          "props": {
+            "protobufType": "OptionsType"
+          }
+        }
+      ],
+      "caught": [],
+      "logged": [],
+      "status": [
+        {
+          "fill": "green",
+          "shape": "dot",
+          "text": "Processed"
+        }
+      ],
+      "catchFired": false
+    },
+    "d14-json-off-nan": {
+      "file": "flow-2.0.2.json",
+      "node": "decode",
+      "input": {
+        "payload": {
+          "$hex": "280531000000000000f87f"
+        }
+      },
+      "completed": true,
+      "outputs": [
+        {
+          "payload": {
+            "big": "5",
+            "ratio": {
+              "$number": "NaN"
+            }
+          },
+          "props": {
+            "protobufType": "OptionsType"
+          }
+        }
+      ],
+      "caught": [],
+      "logged": [],
+      "status": [
+        {
+          "fill": "green",
+          "shape": "dot",
+          "text": "Processed"
+        }
+      ],
+      "catchFired": false
+    },
+    "d15-json-infinity": {
+      "file": "flow-2.0.2.json",
+      "node": "decode",
+      "input": {
+        "payload": {
+          "$hex": "31000000000000f07f"
+        }
+      },
+      "completed": true,
+      "outputs": [
+        {
+          "payload": {
+            "ratio": "Infinity"
+          },
+          "props": {
+            "protobufType": "OptionsType"
+          }
+        }
+      ],
+      "caught": [],
+      "logged": [],
+      "status": [
+        {
+          "fill": "green",
+          "shape": "dot",
+          "text": "Processed"
+        }
+      ],
+      "catchFired": false
+    },
+    "d16-all-options": {
+      "file": "flow-2.0.2.json",
+      "node": "decode",
+      "input": {
+        "payload": {
+          "$hex": "0801120204051a050a016110012202fbff2881808080808080103100000000000004403a0268694a0201025a040a02fbff"
+        }
+      },
+      "completed": true,
+      "outputs": [
+        {
+          "payload": {
+            "numbers": [
+              4,
+              5
+            ],
+            "chunks": [
+              {
+                "$hex": "0102"
+              }
+            ],
+            "nestedItems": [],
+            "labels": {
+              "a": 1
+            },
+            "dataByName": {},
+            "nestedByName": {},
+            "color": 1,
+            "data": {
+              "$hex": "fbff"
+            },
+            "big": {
+              "$bigint": "9007199254740993"
+            },
+            "ratio": 2.5,
+            "nested": {
+              "data": {
+                "$hex": "fbff"
+              }
+            },
+            "text": "hi",
+            "choice": "text"
+          },
+          "props": {
+            "protobufType": "OptionsType"
+          }
+        }
+      ],
+      "caught": [],
+      "logged": [],
+      "status": [
+        {
+          "fill": "green",
+          "shape": "dot",
+          "text": "Processed"
+        }
+      ],
+      "catchFired": false
+    },
+    "d17-delimited-messages": {
+      "file": "flow-2.0.2.json",
+      "node": "decode",
+      "input": {
+        "payload": {
+          "$hex": "031201010508013a016209288180808080808010"
+        }
+      },
+      "completed": true,
+      "outputs": [
+        {
+          "payload": {
+            "numbers": [
+              1
+            ]
+          },
+          "props": {
+            "protobufType": "OptionsType"
+          }
+        },
+        {
+          "payload": {
+            "color": "GREEN",
+            "text": "b"
+          },
+          "props": {
+            "protobufType": "OptionsType"
+          }
+        },
+        {
+          "payload": {
+            "big": "9007199254740993"
+          },
+          "props": {
+            "protobufType": "OptionsType"
+          }
+        }
+      ],
+      "caught": [],
+      "logged": [],
+      "status": [
+        {
+          "fill": "green",
+          "shape": "dot",
+          "text": "Processed"
+        }
+      ],
+      "catchFired": false
+    },
+    "d18-delimited-array": {
+      "file": "flow-2.0.2.json",
+      "node": "decode",
+      "input": {
+        "payload": {
+          "$hex": "031201010508013a016209288180808080808010"
+        }
+      },
+      "completed": true,
+      "outputs": [
+        {
+          "payload": [
+            {
+              "numbers": [
+                1
+              ]
+            },
+            {
+              "color": "GREEN",
+              "text": "b"
+            },
+            {
+              "big": "9007199254740993"
+            }
+          ],
+          "props": {
+            "protobufType": "OptionsType"
+          }
+        }
+      ],
+      "caught": [],
+      "logged": [],
+      "status": [
+        {
+          "fill": "green",
+          "shape": "dot",
+          "text": "Processed"
+        }
+      ],
+      "catchFired": false
+    },
+    "d19-delimited-empty": {
+      "file": "flow-2.0.2.json",
+      "node": "decode",
+      "input": {
+        "payload": {
+          "$hex": ""
+        }
+      },
+      "completed": true,
+      "outputs": [],
+      "caught": [],
+      "logged": [
+        {
+          "level": "warn",
+          "text": "Delimited payload is empty. Nothing to decode."
+        }
+      ],
+      "status": [
+        {
+          "fill": "yellow",
+          "shape": "dot",
+          "text": "Payload empty"
+        }
+      ],
+      "catchFired": false
+    },
+    "d20-delimited-truncated": {
+      "file": "flow-2.0.2.json",
+      "node": "decode",
+      "input": {
+        "payload": {
+          "$hex": "031201010508013a01620928818080808080"
+        }
+      },
+      "completed": true,
+      "outputs": [],
+      "caught": [
+        "Error: Wire format is invalid: index out of range: 18 + 1 > 18"
+      ],
+      "logged": [],
+      "status": [
+        {
+          "fill": "red",
+          "shape": "dot",
+          "text": "Wire format invalid"
+        }
+      ],
+      "catchFired": true
+    },
+    "d21-delimited-partial-middle-proto2": {
+      "file": "flow-2.0.2.json",
+      "node": "decode",
+      "input": {
+        "payload": {
+          "$hex": "070a026f6b2201610312016e0a0a056c6174657222017a"
+        }
+      },
+      "completed": true,
+      "outputs": [
+        {
+          "payload": {
+            "name": "ok",
+            "tags": [
+              "a"
+            ]
+          },
+          "props": {
+            "protobufType": "Proto2Type"
+          }
+        },
+        {
+          "payload": {
+            "note": "n"
+          },
+          "props": {
+            "protobufType": "Proto2Type"
+          }
+        },
+        {
+          "payload": {
+            "name": "later",
+            "tags": [
+              "z"
+            ]
+          },
+          "props": {
+            "protobufType": "Proto2Type"
+          }
+        }
+      ],
+      "caught": [],
+      "logged": [
+        {
+          "level": "warn",
+          "text": "Received message contains empty fields. Incomplete message will be forwarded."
+        }
+      ],
+      "status": [
+        {
+          "fill": "yellow",
+          "shape": "dot",
+          "text": "Message incomplete"
+        },
+        {
+          "fill": "green",
+          "shape": "dot",
+          "text": "Processed"
+        }
+      ],
+      "catchFired": false,
+      "knownDefect": "B8"
+    },
+    "d22-delimited-partial-first-proto2-array": {
+      "file": "flow-2.0.2.json",
+      "node": "decode",
+      "input": {
+        "payload": {
+          "$hex": "0312016e070a056166746572"
+        }
+      },
+      "completed": true,
+      "outputs": [
+        {
+          "payload": [
+            {
+              "note": "n"
+            },
+            {
+              "name": "after"
+            }
+          ],
+          "props": {
+            "protobufType": "Proto2Type"
+          }
+        }
+      ],
+      "caught": [],
+      "logged": [
+        {
+          "level": "warn",
+          "text": "Received message contains empty fields. Incomplete message will be forwarded."
+        }
+      ],
+      "status": [
+        {
+          "fill": "yellow",
+          "shape": "dot",
+          "text": "Message incomplete"
+        },
+        {
+          "fill": "green",
+          "shape": "dot",
+          "text": "Processed"
+        }
+      ],
+      "catchFired": false,
+      "knownDefect": "B8"
+    },
+    "d23-proto2-top-level-missing-required": {
+      "file": "flow-2.0.2.json",
+      "node": "decode",
+      "input": {
+        "payload": {
+          "$hex": "12016e"
+        }
+      },
+      "completed": true,
+      "outputs": [
+        {
+          "payload": {
+            "note": "n"
+          },
+          "props": {
+            "protobufType": "Proto2Type"
+          }
+        }
+      ],
+      "caught": [],
+      "logged": [
+        {
+          "level": "warn",
+          "text": "Received message contains empty fields. Incomplete message will be forwarded."
+        }
+      ],
+      "status": [
+        {
+          "fill": "yellow",
+          "shape": "dot",
+          "text": "Message incomplete"
+        }
+      ],
+      "catchFired": false
+    },
+    "d24-proto2-ok": {
+      "file": "flow-2.0.2.json",
+      "node": "decode",
+      "input": {
+        "payload": {
+          "$hex": "0a026f6b220161"
+        }
+      },
+      "completed": true,
+      "outputs": [
+        {
+          "payload": {
+            "tags": [
+              "a"
+            ],
+            "name": "ok",
+            "note": "fallback note",
+            "count": 7
+          },
+          "props": {
+            "protobufType": "Proto2Type"
+          }
+        }
+      ],
+      "caught": [],
+      "logged": [],
+      "status": [
+        {
+          "fill": "green",
+          "shape": "dot",
+          "text": "Processed"
+        }
+      ],
+      "catchFired": false
+    },
+    "d25-nested-missing-required-inline": {
+      "file": "flow-2.0.2.json",
+      "node": "decode",
+      "input": {
+        "payload": {
+          "$hex": "12054f555445520a00"
+        }
+      },
+      "completed": true,
+      "outputs": [
+        {
+          "payload": {},
+          "props": {
+            "protobufType": "Outer"
+          }
+        }
+      ],
+      "caught": [],
+      "logged": [
+        {
+          "level": "warn",
+          "text": "Received message contains empty fields. Incomplete message will be forwarded."
+        }
+      ],
+      "status": [
+        {
+          "fill": "yellow",
+          "shape": "dot",
+          "text": "Message incomplete"
+        }
+      ],
+      "catchFired": false,
+      "knownDefect": "B2"
+    },
+    "d26-nested-present-ok-inline": {
+      "file": "flow-2.0.2.json",
+      "node": "decode",
+      "input": {
+        "payload": {
+          "$hex": "0a030a017812016f"
+        }
+      },
+      "completed": true,
+      "outputs": [
+        {
+          "payload": {
+            "n": {
+              "t": "x"
+            },
+            "t": "o"
+          },
+          "props": {
+            "protobufType": "Outer"
+          }
+        }
+      ],
+      "caught": [],
+      "logged": [],
+      "status": [
+        {
+          "fill": "green",
+          "shape": "dot",
+          "text": "Processed"
+        }
+      ],
+      "catchFired": false
+    },
+    "d27-invalid-wire": {
+      "file": "flow-2.0.2.json",
+      "node": "decode",
+      "input": {
+        "payload": {
+          "$hex": "ffffff"
+        }
+      },
+      "completed": true,
+      "outputs": [],
+      "caught": [
+        "Error: Wire format is invalid: invalid tag encoding"
+      ],
+      "logged": [],
+      "status": [
+        {
+          "fill": "red",
+          "shape": "dot",
+          "text": "Wire format invalid"
+        }
+      ],
+      "catchFired": true
+    },
+    "d28-payload-string-not-buffer": {
+      "file": "flow-2.0.2.json",
+      "node": "decode",
+      "input": {
+        "payload": "abc"
+      },
+      "completed": true,
+      "outputs": [],
+      "caught": [
+        "Error: Wire format is invalid: illegal buffer"
+      ],
+      "logged": [],
+      "status": [
+        {
+          "fill": "red",
+          "shape": "dot",
+          "text": "Wire format invalid"
+        }
+      ],
+      "catchFired": true
+    },
+    "d29-delimited-payload-string-not-buffer": {
+      "file": "flow-2.0.2.json",
+      "node": "decode",
+      "input": {
+        "payload": "abc"
+      },
+      "completed": true,
+      "outputs": [],
+      "caught": [
+        "Error: illegal buffer"
+      ],
+      "logged": [],
+      "status": [],
+      "catchFired": true,
+      "knownDefect": "B3"
+    },
+    "d30-empty-type": {
+      "file": "flow-2.0.2.json",
+      "node": "decode",
+      "input": {
+        "payload": {
+          "$hex": "0801120204051a050a016110012202fbff2881808080808080103100000000000004403a0268694a0201025a040a02fbff"
+        }
+      },
+      "completed": true,
+      "outputs": [],
+      "caught": [
+        "Error: Wire format is invalid: messageType.decode is not a function"
+      ],
+      "logged": [],
+      "status": [
+        {
+          "fill": "red",
+          "shape": "dot",
+          "text": "Wire format invalid"
+        }
+      ],
+      "catchFired": true,
+      "knownDefect": "B4"
+    },
+    "d31-missing-type-property": {
+      "file": "flow-2.0.2.json",
+      "node": "decode",
+      "input": {
+        "payload": {
+          "$hex": "0801120204051a050a016110012202fbff2881808080808080103100000000000004403a0268694a0201025a040a02fbff"
+        }
+      },
+      "completed": true,
+      "outputs": [],
+      "caught": [
+        "Error: No protobuf type supplied!"
+      ],
+      "logged": [],
+      "status": [
+        {
+          "fill": "red",
+          "shape": "dot",
+          "text": "Protobuf type missing"
+        }
+      ],
+      "catchFired": true
+    },
+    "d32-unknown-type": {
+      "file": "flow-2.0.2.json",
+      "node": "decode",
+      "input": {
+        "payload": {
+          "$hex": "0801120204051a050a016110012202fbff2881808080808080103100000000000004403a0268694a0201025a040a02fbff"
+        }
+      },
+      "completed": true,
+      "outputs": [],
+      "caught": [],
+      "logged": [
+        {
+          "level": "warn",
+          "text": "Problem while looking up the message type \"NoSuchType\" in __ASSETS__/options.proto. Available types: OptionsType. Error: no such type: NoSuchType"
+        }
+      ],
+      "status": [
+        {
+          "fill": "yellow",
+          "shape": "dot",
+          "text": "Message type not found"
+        }
+      ],
+      "catchFired": false
+    },
+    "d33-keepcase-true-file": {
+      "file": "flow-2.0.2.json",
+      "node": "decode",
+      "input": {
+        "payload": {
+          "$hex": "09000000000000f83f2201742801"
+        }
+      },
+      "completed": true,
+      "outputs": [
+        {
+          "payload": {
+            "timestamp": 1.5,
+            "test": "t",
+            "no_more_snake_case": true
+          },
+          "props": {
+            "protobufType": "TestType"
+          }
+        }
+      ],
+      "caught": [],
+      "logged": [],
+      "status": [
+        {
+          "fill": "green",
+          "shape": "dot",
+          "text": "Processed"
+        }
+      ],
+      "catchFired": false
+    },
+    "d34-keepcase-false-file": {
+      "file": "flow-2.0.2.json",
+      "node": "decode",
+      "input": {
+        "payload": {
+          "$hex": "09000000000000f83f2201742801"
+        }
+      },
+      "completed": true,
+      "outputs": [
+        {
+          "payload": {
+            "timestamp": 1.5,
+            "test": "t",
+            "noMoreSnakeCase": true
+          },
+          "props": {
+            "protobufType": "TestType"
+          }
+        }
+      ],
+      "caught": [],
+      "logged": [],
+      "status": [
+        {
+          "fill": "green",
+          "shape": "dot",
+          "text": "Processed"
+        }
+      ],
+      "catchFired": false
+    },
+    "d35-inline": {
+      "file": "flow-2.0.2.json",
+      "node": "decode",
+      "input": {
+        "payload": {
+          "$hex": "0a017810071a02010222020102"
+        }
+      },
+      "completed": true,
+      "outputs": [
+        {
+          "payload": {
+            "name": "x",
+            "big": 7,
+            "data": "AQI=",
+            "ids": [
+              1,
+              2
+            ]
+          },
+          "props": {
+            "protobufType": "InlineType"
+          }
+        }
+      ],
+      "caught": [],
+      "logged": [],
+      "status": [
+        {
+          "fill": "green",
+          "shape": "dot",
+          "text": "Processed"
+        }
+      ],
+      "catchFired": false
+    },
+    "d36-msg-type-override": {
+      "file": "flow-2.0.2.json",
+      "node": "decode",
+      "input": {
+        "payload": {
+          "$hex": "0a020102"
+        },
+        "protobufType": "OptionsType.Nested"
+      },
+      "completed": true,
+      "outputs": [
+        {
+          "payload": {
+            "data": "AQI="
+          },
+          "props": {
+            "protobufType": "OptionsType.Nested"
+          }
+        }
+      ],
+      "caught": [],
+      "logged": [],
+      "status": [
+        {
+          "fill": "green",
+          "shape": "dot",
+          "text": "Processed"
+        }
+      ],
+      "catchFired": false
+    },
+    "d37-protofile-missing": {
+      "file": "flow-2.0.2.json",
+      "node": "decode",
+      "input": {
+        "payload": {
+          "$hex": "0801120204051a050a016110012202fbff2881808080808080103100000000000004403a0268694a0201025a040a02fbff"
+        }
+      },
+      "completed": true,
+      "outputs": [],
+      "caught": [
+        "Error: No .proto types loaded! Check that the file exists and that node-red has permission to access it."
+      ],
+      "logged": [],
+      "status": [
+        {
+          "fill": "red",
+          "shape": "dot",
+          "text": "Protofile not ready"
+        }
+      ],
+      "catchFired": true
+    },
+    "d38-payload-empty-buffer": {
+      "file": "flow-2.0.2.json",
+      "node": "decode",
+      "input": {
+        "payload": {
+          "$hex": ""
+        }
+      },
+      "completed": true,
+      "outputs": [
+        {
+          "payload": {},
+          "props": {
+            "protobufType": "OptionsType"
+          }
+        }
+      ],
+      "caught": [],
+      "logged": [],
+      "status": [
+        {
+          "fill": "green",
+          "shape": "dot",
+          "text": "Processed"
+        }
+      ],
+      "catchFired": false
+    },
+    "e34-inline-unused-unresolved-type": {
+      "file": "flow-2.0.2.json",
+      "node": "encode",
+      "input": {
+        "payload": {
+          "name": "x",
+          "n": 3
+        }
+      },
+      "completed": true,
+      "outputs": [
+        {
+          "payload": {
+            "$hex": "0a01781003"
+          },
+          "props": {
+            "protobufType": "Used"
+          }
+        }
+      ],
+      "caught": [],
+      "logged": [],
+      "status": [
+        {
+          "fill": "green",
+          "shape": "dot",
+          "text": "Processed"
+        }
+      ],
+      "catchFired": false
+    },
+    "d39-defaults-nan-inf-json-off": {
+      "file": "flow-2.0.2.json",
+      "node": "decode",
+      "input": {
+        "payload": {
+          "$hex": ""
+        }
+      },
+      "completed": true,
+      "outputs": [
+        {
+          "payload": {
+            "up": null,
+            "nan": null,
+            "down": null,
+            "moo": "moo",
+            "esc": "41"
+          },
+          "props": {
+            "protobufType": "DefaultsType"
+          }
+        }
+      ],
+      "caught": [],
+      "logged": [],
+      "status": [
+        {
+          "fill": "green",
+          "shape": "dot",
+          "text": "Processed"
+        }
+      ],
+      "catchFired": false
+    },
+    "d40-defaults-nan-inf-json-on": {
+      "file": "flow-2.0.2.json",
+      "node": "decode",
+      "input": {
+        "payload": {
+          "$hex": ""
+        }
+      },
+      "completed": true,
+      "outputs": [
+        {
+          "payload": {
+            "up": null,
+            "nan": null,
+            "down": null,
+            "moo": "moo",
+            "esc": "41"
+          },
+          "props": {
+            "protobufType": "DefaultsType"
+          }
+        }
+      ],
+      "caught": [],
+      "logged": [],
+      "status": [
+        {
+          "fill": "green",
+          "shape": "dot",
+          "text": "Processed"
+        }
+      ],
+      "catchFired": false
+    },
+    "d41-defaults-bytes-base64url": {
+      "file": "flow-2.0.2.json",
+      "node": "decode",
+      "input": {
+        "payload": {
+          "$hex": ""
+        }
+      },
+      "completed": true,
+      "outputs": [
+        {
+          "payload": {
+            "up": null,
+            "nan": null,
+            "down": null,
+            "moo": "moo",
+            "esc": "41"
+          },
+          "props": {
+            "protobufType": "DefaultsType"
+          }
+        }
+      ],
+      "caught": [],
+      "logged": [],
+      "status": [
+        {
+          "fill": "green",
+          "shape": "dot",
+          "text": "Processed"
+        }
+      ],
+      "catchFired": false
+    },
+    "d42-enum-alias-proto-file": {
+      "file": "flow-2.0.2.json",
+      "node": "decode",
+      "input": {
+        "payload": {
+          "$hex": "0801"
+        }
+      },
+      "completed": true,
+      "outputs": [
+        {
+          "payload": {
+            "value": "FIRST"
+          },
+          "props": {
+            "protobufType": "AliasType"
+          }
+        }
+      ],
+      "caught": [],
+      "logged": [],
+      "status": [
+        {
+          "fill": "green",
+          "shape": "dot",
+          "text": "Processed"
+        }
+      ],
+      "catchFired": false
+    },
+    "d43-enum-alias-json-descriptor": {
+      "file": "flow-2.0.2.json",
+      "node": "decode",
+      "input": {
+        "payload": {
+          "$hex": "0801"
+        }
+      },
+      "completed": true,
+      "outputs": [
+        {
+          "payload": {
+            "value": "SECOND"
+          },
+          "props": {
+            "protobufType": "AliasType"
+          }
+        }
+      ],
+      "caught": [],
+      "logged": [],
+      "status": [
+        {
+          "fill": "green",
+          "shape": "dot",
+          "text": "Processed"
+        }
+      ],
+      "catchFired": false
+    },
+    "d44-inline-unused-unresolved-type": {
+      "file": "flow-2.0.2.json",
+      "node": "decode",
+      "input": {
+        "payload": {
+          "$hex": "0a01781003"
+        }
+      },
+      "completed": true,
+      "outputs": [
+        {
+          "payload": {
+            "name": "x",
+            "n": 3
+          },
+          "props": {
+            "protobufType": "Used"
+          }
+        }
+      ],
+      "caught": [],
+      "logged": [],
+      "status": [
+        {
+          "fill": "green",
+          "shape": "dot",
+          "text": "Processed"
+        }
+      ],
+      "catchFired": false
+    },
+    "l01-encode-basic": {
+      "file": "flow-legacy.json",
+      "node": "encode",
+      "input": {
+        "payload": {
+          "timestamp": 1.5,
+          "foo": 2,
+          "bar": true,
+          "test": "t",
+          "noMoreSnakeCase": true
+        }
+      },
+      "completed": true,
+      "outputs": [
+        {
+          "payload": {
+            "$hex": "09000000000000f83f150000004018012201742801"
+          },
+          "props": {
+            "protobufType": "TestType"
+          }
+        }
+      ],
+      "caught": [],
+      "logged": [],
+      "status": [
+        {
+          "fill": "green",
+          "shape": "dot",
+          "text": "Processed"
+        }
+      ],
+      "catchFired": false
+    },
+    "l02-decode-basic": {
+      "file": "flow-legacy.json",
+      "node": "decode",
+      "input": {
+        "payload": {
+          "$hex": "09000000000000f83f150000004018012201742801"
+        }
+      },
+      "completed": true,
+      "outputs": [
+        {
+          "payload": {
+            "timestamp": 1.5,
+            "foo": 2,
+            "bar": true,
+            "test": "t",
+            "noMoreSnakeCase": true
+          },
+          "props": {
+            "protobufType": "TestType"
+          }
+        }
+      ],
+      "caught": [],
+      "logged": [],
+      "status": [
+        {
+          "fill": "green",
+          "shape": "dot",
+          "text": "Processed"
+        }
+      ],
+      "catchFired": false
+    },
+    "l03-encode-string-enum-invalid": {
+      "file": "flow-legacy.json",
+      "node": "encode",
+      "input": {
+        "payload": {
+          "color": "GREEN"
+        }
+      },
+      "completed": true,
+      "outputs": [],
+      "caught": [],
+      "logged": [
+        {
+          "level": "warn",
+          "text": "Message is not valid under selected message type."
+        }
+      ],
+      "status": [
+        {
+          "fill": "yellow",
+          "shape": "dot",
+          "text": "Message invalid"
+        }
+      ],
+      "catchFired": false,
+      "knownDefect": "B7"
+    },
+    "l04-decode-options": {
+      "file": "flow-legacy.json",
+      "node": "decode",
+      "input": {
+        "payload": {
+          "$hex": "0801120204051a050a016110012202fbff2881808080808080103100000000000004403a0268694a0201025a040a02fbff"
+        }
+      },
+      "completed": true,
+      "outputs": [
+        {
+          "payload": {
+            "color": "GREEN",
+            "numbers": [
+              4,
+              5
+            ],
+            "labels": {
+              "a": 1
+            },
+            "data": "+/8=",
+            "big": "9007199254740993",
+            "ratio": 2.5,
+            "text": "hi",
+            "chunks": [
+              "AQI="
+            ],
+            "nested": {
+              "data": "+/8="
+            }
+          },
+          "props": {
+            "protobufType": "OptionsType"
+          }
+        }
+      ],
+      "caught": [],
+      "logged": [],
+      "status": [
+        {
+          "fill": "green",
+          "shape": "dot",
+          "text": "Processed"
+        }
+      ],
+      "catchFired": false
+    },
+    "l05-encode-options-ok": {
+      "file": "flow-legacy.json",
+      "node": "encode",
+      "input": {
+        "payload": {
+          "color": 1,
+          "numbers": [
+            1,
+            2
+          ],
+          "labels": {
+            "a": 1
+          },
+          "data": "+/8=",
+          "big": 1234,
+          "ratio": 1.5,
+          "text": "hi"
+        }
+      },
+      "completed": true,
+      "outputs": [
+        {
+          "payload": {
+            "$hex": "0801120201021a050a016110012202fbff28d20931000000000000f83f3a026869"
+          },
+          "props": {
+            "protobufType": "OptionsType"
+          }
+        }
+      ],
+      "caught": [],
+      "logged": [],
+      "status": [
+        {
+          "fill": "green",
+          "shape": "dot",
+          "text": "Processed"
+        }
+      ],
+      "catchFired": false
+    },
+    "l06-decode-invalid-wire": {
+      "file": "flow-legacy.json",
+      "node": "decode",
+      "input": {
+        "payload": {
+          "$hex": "ffffff"
+        }
+      },
+      "completed": true,
+      "outputs": [],
+      "caught": [
+        "Error: Wire format is invalid: invalid tag encoding"
+      ],
+      "logged": [],
+      "status": [
+        {
+          "fill": "red",
+          "shape": "dot",
+          "text": "Wire format invalid"
+        }
+      ],
+      "catchFired": true
+    }
+  }
+}
