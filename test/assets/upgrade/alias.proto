@@ -1,0 +1,12 @@
+syntax = "proto3";
+
+enum Alias {
+    option allow_alias = true;
+    ZERO = 0;
+    FIRST = 1;
+    SECOND = 1;
+}
+
+message AliasType {
+    Alias value = 1;
+}

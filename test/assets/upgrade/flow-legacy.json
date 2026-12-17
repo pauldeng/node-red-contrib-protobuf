@@ -1,0 +1,514 @@
+[
+  {
+    "id": "tab:upgrade",
+    "type": "tab",
+    "label": "upgrade capture",
+    "disabled": false,
+    "info": ""
+  },
+  {
+    "id": "lpf:test",
+    "type": "protobuf-file",
+    "name": "old test",
+    "protopath": "__ASSETS__/test.proto"
+  },
+  {
+    "id": "lpf:opts",
+    "type": "protobuf-file",
+    "name": "old options",
+    "protopath": "__ASSETS__/options.proto"
+  },
+  {
+    "id": "dbg:all",
+    "type": "debug",
+    "z": "tab:upgrade",
+    "name": "capture",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "x": 900,
+    "y": 40,
+    "wires": []
+  },
+  {
+    "id": "post:out",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "out",
+    "func": "function conv(v){ if(v===undefined) return {$undefined:true}; if(Buffer.isBuffer(v)) return {$hex:v.toString('hex')}; if(v instanceof Uint8Array) return {$hex:Buffer.from(v).toString('hex'),$type:'Uint8Array'}; if(typeof v==='bigint') return {$bigint:v.toString()}; if(typeof v==='number'&&!Number.isFinite(v)) return {$number:String(v)}; if(Array.isArray(v)) return v.map(conv); if(v&&typeof v==='object'){ const o={}; for(const k of Object.keys(v)) o[k]=conv(v[k]); return o;} return v; }\nconst keys = Object.keys(msg).filter(k => !['_msgid','topic','payload'].includes(k)).sort();\nconst props = {}; for (const k of keys) props[k] = conv(msg[k]);\nmsg.payload = { kind: 'out', case: msg.topic, payload: conv(msg.payload), props };\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 700,
+    "y": 40,
+    "wires": [
+      [
+        "dbg:all"
+      ]
+    ]
+  },
+  {
+    "id": "post:complete",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "complete",
+    "func": "msg.payload = { kind: 'complete', case: msg.topic };\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 700,
+    "y": 80,
+    "wires": [
+      [
+        "dbg:all"
+      ]
+    ]
+  },
+  {
+    "id": "post:catch",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "catch",
+    "func": "msg.payload = { kind: 'catch', case: String(msg.error.source.id).split(':')[0], text: msg.error.message };\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 700,
+    "y": 120,
+    "wires": [
+      [
+        "dbg:all"
+      ]
+    ]
+  },
+  {
+    "id": "catch:all",
+    "type": "catch",
+    "z": "tab:upgrade",
+    "name": "",
+    "scope": null,
+    "uncaught": false,
+    "x": 500,
+    "y": 120,
+    "wires": [
+      [
+        "post:catch"
+      ]
+    ]
+  },
+  {
+    "id": "http:fence",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/fence",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 20,
+    "wires": [
+      [
+        "fn:fence"
+      ]
+    ]
+  },
+  {
+    "id": "fn:fence",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "fence",
+    "func": "const resp = { req: msg.req, res: msg.res, payload: 'ok' };\nreturn [resp, { topic: 'fence', payload: { kind: 'fence' } }];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 250,
+    "y": 20,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "dbg:all"
+      ]
+    ]
+  },
+  {
+    "id": "http:resp",
+    "type": "http response",
+    "z": "tab:upgrade",
+    "name": "",
+    "statusCode": "200",
+    "headers": {},
+    "x": 900,
+    "y": 20,
+    "wires": []
+  },
+  {
+    "id": "l01-encode-basic:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/l01-encode-basic",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 200,
+    "wires": [
+      [
+        "l01-encode-basic:prep"
+      ]
+    ]
+  },
+  {
+    "id": "l01-encode-basic:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 200,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "l01-encode-basic:node"
+      ]
+    ]
+  },
+  {
+    "id": "l01-encode-basic:node",
+    "type": "encode",
+    "z": "tab:upgrade",
+    "name": "l01-encode-basic",
+    "protofile": "lpf:test",
+    "protoType": "TestType",
+    "x": 500,
+    "y": 200,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "l02-decode-basic:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/l02-decode-basic",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 240,
+    "wires": [
+      [
+        "l02-decode-basic:prep"
+      ]
+    ]
+  },
+  {
+    "id": "l02-decode-basic:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 240,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "l02-decode-basic:node"
+      ]
+    ]
+  },
+  {
+    "id": "l02-decode-basic:node",
+    "type": "decode",
+    "z": "tab:upgrade",
+    "name": "l02-decode-basic",
+    "protofile": "lpf:test",
+    "protoType": "TestType",
+    "x": 500,
+    "y": 240,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "l03-encode-string-enum-invalid:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/l03-encode-string-enum-invalid",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 280,
+    "wires": [
+      [
+        "l03-encode-string-enum-invalid:prep"
+      ]
+    ]
+  },
+  {
+    "id": "l03-encode-string-enum-invalid:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 280,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "l03-encode-string-enum-invalid:node"
+      ]
+    ]
+  },
+  {
+    "id": "l03-encode-string-enum-invalid:node",
+    "type": "encode",
+    "z": "tab:upgrade",
+    "name": "l03-encode-string-enum-invalid",
+    "protofile": "lpf:opts",
+    "protoType": "OptionsType",
+    "x": 500,
+    "y": 280,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "l04-decode-options:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/l04-decode-options",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 320,
+    "wires": [
+      [
+        "l04-decode-options:prep"
+      ]
+    ]
+  },
+  {
+    "id": "l04-decode-options:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 320,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "l04-decode-options:node"
+      ]
+    ]
+  },
+  {
+    "id": "l04-decode-options:node",
+    "type": "decode",
+    "z": "tab:upgrade",
+    "name": "l04-decode-options",
+    "protofile": "lpf:opts",
+    "protoType": "OptionsType",
+    "x": 500,
+    "y": 320,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "l05-encode-options-ok:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/l05-encode-options-ok",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 360,
+    "wires": [
+      [
+        "l05-encode-options-ok:prep"
+      ]
+    ]
+  },
+  {
+    "id": "l05-encode-options-ok:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 360,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "l05-encode-options-ok:node"
+      ]
+    ]
+  },
+  {
+    "id": "l05-encode-options-ok:node",
+    "type": "encode",
+    "z": "tab:upgrade",
+    "name": "l05-encode-options-ok",
+    "protofile": "lpf:opts",
+    "protoType": "OptionsType",
+    "x": 500,
+    "y": 360,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "l06-decode-invalid-wire:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/l06-decode-invalid-wire",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 400,
+    "wires": [
+      [
+        "l06-decode-invalid-wire:prep"
+      ]
+    ]
+  },
+  {
+    "id": "l06-decode-invalid-wire:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 400,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "l06-decode-invalid-wire:node"
+      ]
+    ]
+  },
+  {
+    "id": "l06-decode-invalid-wire:node",
+    "type": "decode",
+    "z": "tab:upgrade",
+    "name": "l06-decode-invalid-wire",
+    "protofile": "lpf:test",
+    "protoType": "TestType",
+    "x": 500,
+    "y": 400,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "complete:all",
+    "type": "complete",
+    "z": "tab:upgrade",
+    "name": "",
+    "scope": [
+      "l01-encode-basic:node",
+      "l02-decode-basic:node",
+      "l03-encode-string-enum-invalid:node",
+      "l04-decode-options:node",
+      "l05-encode-options-ok:node",
+      "l06-decode-invalid-wire:node"
+    ],
+    "uncaught": false,
+    "x": 500,
+    "y": 80,
+    "wires": [
+      [
+        "post:complete"
+      ]
+    ]
+  }
+]

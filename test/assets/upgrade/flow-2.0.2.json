@@ -1,0 +1,5238 @@
+[
+  {
+    "id": "tab:upgrade",
+    "type": "tab",
+    "label": "upgrade capture",
+    "disabled": false,
+    "info": ""
+  },
+  {
+    "id": "pf:opts",
+    "type": "protobuf-file",
+    "name": "options file",
+    "sourceType": "file",
+    "protopath": "__ASSETS__/options.proto",
+    "protocontent": "",
+    "watchFile": true,
+    "keepCase": false
+  },
+  {
+    "id": "pf:p2",
+    "type": "protobuf-file",
+    "name": "proto2 file",
+    "sourceType": "file",
+    "protopath": "__ASSETS__/proto2.proto",
+    "protocontent": "",
+    "watchFile": false,
+    "keepCase": false
+  },
+  {
+    "id": "pf:test",
+    "type": "protobuf-file",
+    "name": "test file camelCase",
+    "sourceType": "file",
+    "protopath": "__ASSETS__/test.proto",
+    "protocontent": "",
+    "watchFile": true,
+    "keepCase": false
+  },
+  {
+    "id": "pf:testkeep",
+    "type": "protobuf-file",
+    "name": "test file keepCase",
+    "sourceType": "file",
+    "protopath": "__ASSETS__/test.proto",
+    "protocontent": "",
+    "watchFile": false,
+    "keepCase": true
+  },
+  {
+    "id": "pf:multi",
+    "type": "protobuf-file",
+    "name": "two files",
+    "sourceType": "file",
+    "protopath": "__ASSETS__/test.proto,__ASSETS__/proto2.proto",
+    "protocontent": "",
+    "watchFile": true,
+    "keepCase": false
+  },
+  {
+    "id": "pf:inl",
+    "type": "protobuf-file",
+    "name": "inline proto3",
+    "sourceType": "inline",
+    "protopath": "",
+    "protocontent": "syntax = \"proto3\";\nmessage InlineType { string name = 1; int64 big = 2; bytes data = 3; repeated int32 ids = 4; }",
+    "watchFile": true,
+    "keepCase": false
+  },
+  {
+    "id": "pf:inlp2",
+    "type": "protobuf-file",
+    "name": "inline proto2 nested",
+    "sourceType": "inline",
+    "protopath": "",
+    "protocontent": "syntax = \"proto2\";\nmessage Inner { required string t = 1; }\nmessage Outer { optional Inner n = 1; optional string t = 2; }",
+    "watchFile": true,
+    "keepCase": false
+  },
+  {
+    "id": "pf:inlkeep",
+    "type": "protobuf-file",
+    "name": "inline keepCase",
+    "sourceType": "inline",
+    "protopath": "",
+    "protocontent": "syntax = \"proto3\";\nmessage KeepType { string snake_name = 1; }",
+    "watchFile": true,
+    "keepCase": true
+  },
+  {
+    "id": "pf:missing",
+    "type": "protobuf-file",
+    "name": "absent file",
+    "sourceType": "file",
+    "protopath": "__ASSETS__/does-not-exist.proto",
+    "protocontent": "",
+    "watchFile": true,
+    "keepCase": false
+  },
+  {
+    "id": "pf:inldef",
+    "type": "protobuf-file",
+    "name": "inline defaults",
+    "sourceType": "inline",
+    "protopath": "",
+    "protocontent": "syntax = \"proto2\";\nmessage DefaultsType { optional float up = 1 [default = inf]; optional double nan = 2 [default = nan]; optional float down = 3 [default = -inf]; optional bytes moo = 4 [default = \"moo\"]; optional string esc = 5 [default = \"\\x41\"]; }",
+    "watchFile": true,
+    "keepCase": false
+  },
+  {
+    "id": "pf:alias",
+    "type": "protobuf-file",
+    "name": "alias proto",
+    "sourceType": "file",
+    "protopath": "__ASSETS__/upgrade/alias.proto",
+    "protocontent": "",
+    "watchFile": false,
+    "keepCase": false
+  },
+  {
+    "id": "pf:aliasjson",
+    "type": "protobuf-file",
+    "name": "alias json",
+    "sourceType": "file",
+    "protopath": "__ASSETS__/upgrade/alias.json",
+    "protocontent": "",
+    "watchFile": false,
+    "keepCase": false
+  },
+  {
+    "id": "pf:inlunused",
+    "type": "protobuf-file",
+    "name": "inline unused unresolved",
+    "sourceType": "inline",
+    "protopath": "",
+    "protocontent": "syntax = \"proto3\";\nimport \"google/protobuf/timestamp.proto\";\nmessage Unused { google.protobuf.Timestamp t = 1; }\nmessage Used { string name = 1; int32 n = 2; }",
+    "watchFile": true,
+    "keepCase": false
+  },
+  {
+    "id": "dbg:all",
+    "type": "debug",
+    "z": "tab:upgrade",
+    "name": "capture",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "payload",
+    "targetType": "msg",
+    "x": 900,
+    "y": 40,
+    "wires": []
+  },
+  {
+    "id": "post:out",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "out",
+    "func": "function conv(v){ if(v===undefined) return {$undefined:true}; if(Buffer.isBuffer(v)) return {$hex:v.toString('hex')}; if(v instanceof Uint8Array) return {$hex:Buffer.from(v).toString('hex'),$type:'Uint8Array'}; if(typeof v==='bigint') return {$bigint:v.toString()}; if(typeof v==='number'&&!Number.isFinite(v)) return {$number:String(v)}; if(Array.isArray(v)) return v.map(conv); if(v&&typeof v==='object'){ const o={}; for(const k of Object.keys(v)) o[k]=conv(v[k]); return o;} return v; }\nconst keys = Object.keys(msg).filter(k => !['_msgid','topic','payload'].includes(k)).sort();\nconst props = {}; for (const k of keys) props[k] = conv(msg[k]);\nmsg.payload = { kind: 'out', case: msg.topic, payload: conv(msg.payload), props };\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 700,
+    "y": 40,
+    "wires": [
+      [
+        "dbg:all"
+      ]
+    ]
+  },
+  {
+    "id": "post:complete",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "complete",
+    "func": "msg.payload = { kind: 'complete', case: msg.topic };\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 700,
+    "y": 80,
+    "wires": [
+      [
+        "dbg:all"
+      ]
+    ]
+  },
+  {
+    "id": "post:catch",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "catch",
+    "func": "msg.payload = { kind: 'catch', case: String(msg.error.source.id).split(':')[0], text: msg.error.message };\nreturn msg;",
+    "outputs": 1,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 700,
+    "y": 120,
+    "wires": [
+      [
+        "dbg:all"
+      ]
+    ]
+  },
+  {
+    "id": "catch:all",
+    "type": "catch",
+    "z": "tab:upgrade",
+    "name": "",
+    "scope": null,
+    "uncaught": false,
+    "x": 500,
+    "y": 120,
+    "wires": [
+      [
+        "post:catch"
+      ]
+    ]
+  },
+  {
+    "id": "http:fence",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/fence",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 20,
+    "wires": [
+      [
+        "fn:fence"
+      ]
+    ]
+  },
+  {
+    "id": "fn:fence",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "fence",
+    "func": "const resp = { req: msg.req, res: msg.res, payload: 'ok' };\nreturn [resp, { topic: 'fence', payload: { kind: 'fence' } }];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 250,
+    "y": 20,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "dbg:all"
+      ]
+    ]
+  },
+  {
+    "id": "http:resp",
+    "type": "http response",
+    "z": "tab:upgrade",
+    "name": "",
+    "statusCode": "200",
+    "headers": {},
+    "x": 900,
+    "y": 20,
+    "wires": []
+  },
+  {
+    "id": "e01-strict-ok:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/e01-strict-ok",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 200,
+    "wires": [
+      [
+        "e01-strict-ok:prep"
+      ]
+    ]
+  },
+  {
+    "id": "e01-strict-ok:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 200,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "e01-strict-ok:node"
+      ]
+    ]
+  },
+  {
+    "id": "e01-strict-ok:node",
+    "type": "encode",
+    "z": "tab:upgrade",
+    "name": "e01-strict-ok",
+    "protofile": "pf:opts",
+    "protoType": "OptionsType",
+    "delimited": false,
+    "inputConversion": "strict",
+    "inputBytesType": "String",
+    "validationFailure": "warn",
+    "x": 500,
+    "y": 200,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "e02-strict-string-enum-warn:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/e02-strict-string-enum-warn",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 240,
+    "wires": [
+      [
+        "e02-strict-string-enum-warn:prep"
+      ]
+    ]
+  },
+  {
+    "id": "e02-strict-string-enum-warn:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 240,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "e02-strict-string-enum-warn:node"
+      ]
+    ]
+  },
+  {
+    "id": "e02-strict-string-enum-warn:node",
+    "type": "encode",
+    "z": "tab:upgrade",
+    "name": "e02-strict-string-enum-warn",
+    "protofile": "pf:opts",
+    "protoType": "OptionsType",
+    "delimited": false,
+    "inputConversion": "strict",
+    "inputBytesType": "String",
+    "validationFailure": "warn",
+    "x": 500,
+    "y": 240,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "e03-strict-invalid-error:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/e03-strict-invalid-error",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 280,
+    "wires": [
+      [
+        "e03-strict-invalid-error:prep"
+      ]
+    ]
+  },
+  {
+    "id": "e03-strict-invalid-error:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 280,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "e03-strict-invalid-error:node"
+      ]
+    ]
+  },
+  {
+    "id": "e03-strict-invalid-error:node",
+    "type": "encode",
+    "z": "tab:upgrade",
+    "name": "e03-strict-invalid-error",
+    "protofile": "pf:opts",
+    "protoType": "OptionsType",
+    "delimited": false,
+    "inputConversion": "strict",
+    "inputBytesType": "String",
+    "validationFailure": "error",
+    "x": 500,
+    "y": 280,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "e04-fromobject-full:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/e04-fromobject-full",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 320,
+    "wires": [
+      [
+        "e04-fromobject-full:prep"
+      ]
+    ]
+  },
+  {
+    "id": "e04-fromobject-full:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 320,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "e04-fromobject-full:node"
+      ]
+    ]
+  },
+  {
+    "id": "e04-fromobject-full:node",
+    "type": "encode",
+    "z": "tab:upgrade",
+    "name": "e04-fromobject-full",
+    "protofile": "pf:opts",
+    "protoType": "OptionsType",
+    "delimited": false,
+    "inputConversion": "fromObject",
+    "inputBytesType": "String",
+    "validationFailure": "warn",
+    "x": 500,
+    "y": 320,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "e05-fromobject-base64url:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/e05-fromobject-base64url",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 360,
+    "wires": [
+      [
+        "e05-fromobject-base64url:prep"
+      ]
+    ]
+  },
+  {
+    "id": "e05-fromobject-base64url:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 360,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "e05-fromobject-base64url:node"
+      ]
+    ]
+  },
+  {
+    "id": "e05-fromobject-base64url:node",
+    "type": "encode",
+    "z": "tab:upgrade",
+    "name": "e05-fromobject-base64url",
+    "protofile": "pf:opts",
+    "protoType": "OptionsType",
+    "delimited": false,
+    "inputConversion": "fromObject",
+    "inputBytesType": "Base64Url",
+    "validationFailure": "warn",
+    "x": 500,
+    "y": 360,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "e06-strict-base64url:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/e06-strict-base64url",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 400,
+    "wires": [
+      [
+        "e06-strict-base64url:prep"
+      ]
+    ]
+  },
+  {
+    "id": "e06-strict-base64url:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 400,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "e06-strict-base64url:node"
+      ]
+    ]
+  },
+  {
+    "id": "e06-strict-base64url:node",
+    "type": "encode",
+    "z": "tab:upgrade",
+    "name": "e06-strict-base64url",
+    "protofile": "pf:opts",
+    "protoType": "OptionsType",
+    "delimited": false,
+    "inputConversion": "strict",
+    "inputBytesType": "Base64Url",
+    "validationFailure": "warn",
+    "x": 500,
+    "y": 400,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "e07-strict-string-urlalphabet:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/e07-strict-string-urlalphabet",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 440,
+    "wires": [
+      [
+        "e07-strict-string-urlalphabet:prep"
+      ]
+    ]
+  },
+  {
+    "id": "e07-strict-string-urlalphabet:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 440,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "e07-strict-string-urlalphabet:node"
+      ]
+    ]
+  },
+  {
+    "id": "e07-strict-string-urlalphabet:node",
+    "type": "encode",
+    "z": "tab:upgrade",
+    "name": "e07-strict-string-urlalphabet",
+    "protofile": "pf:opts",
+    "protoType": "OptionsType",
+    "delimited": false,
+    "inputConversion": "strict",
+    "inputBytesType": "String",
+    "validationFailure": "warn",
+    "x": 500,
+    "y": 440,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "e08-delimited-array:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/e08-delimited-array",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 480,
+    "wires": [
+      [
+        "e08-delimited-array:prep"
+      ]
+    ]
+  },
+  {
+    "id": "e08-delimited-array:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 480,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "e08-delimited-array:node"
+      ]
+    ]
+  },
+  {
+    "id": "e08-delimited-array:node",
+    "type": "encode",
+    "z": "tab:upgrade",
+    "name": "e08-delimited-array",
+    "protofile": "pf:opts",
+    "protoType": "OptionsType",
+    "delimited": true,
+    "inputConversion": "strict",
+    "inputBytesType": "String",
+    "validationFailure": "warn",
+    "x": 500,
+    "y": 480,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "e09-delimited-single-object:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/e09-delimited-single-object",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 520,
+    "wires": [
+      [
+        "e09-delimited-single-object:prep"
+      ]
+    ]
+  },
+  {
+    "id": "e09-delimited-single-object:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 520,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "e09-delimited-single-object:node"
+      ]
+    ]
+  },
+  {
+    "id": "e09-delimited-single-object:node",
+    "type": "encode",
+    "z": "tab:upgrade",
+    "name": "e09-delimited-single-object",
+    "protofile": "pf:opts",
+    "protoType": "OptionsType",
+    "delimited": true,
+    "inputConversion": "strict",
+    "inputBytesType": "String",
+    "validationFailure": "warn",
+    "x": 500,
+    "y": 520,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "e10-delimited-invalid-warn:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/e10-delimited-invalid-warn",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 560,
+    "wires": [
+      [
+        "e10-delimited-invalid-warn:prep"
+      ]
+    ]
+  },
+  {
+    "id": "e10-delimited-invalid-warn:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 560,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "e10-delimited-invalid-warn:node"
+      ]
+    ]
+  },
+  {
+    "id": "e10-delimited-invalid-warn:node",
+    "type": "encode",
+    "z": "tab:upgrade",
+    "name": "e10-delimited-invalid-warn",
+    "protofile": "pf:opts",
+    "protoType": "OptionsType",
+    "delimited": true,
+    "inputConversion": "strict",
+    "inputBytesType": "String",
+    "validationFailure": "warn",
+    "x": 500,
+    "y": 560,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "e11-delimited-invalid-error:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/e11-delimited-invalid-error",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 600,
+    "wires": [
+      [
+        "e11-delimited-invalid-error:prep"
+      ]
+    ]
+  },
+  {
+    "id": "e11-delimited-invalid-error:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 600,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "e11-delimited-invalid-error:node"
+      ]
+    ]
+  },
+  {
+    "id": "e11-delimited-invalid-error:node",
+    "type": "encode",
+    "z": "tab:upgrade",
+    "name": "e11-delimited-invalid-error",
+    "protofile": "pf:opts",
+    "protoType": "OptionsType",
+    "delimited": true,
+    "inputConversion": "strict",
+    "inputBytesType": "String",
+    "validationFailure": "error",
+    "x": 500,
+    "y": 600,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "e12-delimited-fromobject-urlbytes:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/e12-delimited-fromobject-urlbytes",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 640,
+    "wires": [
+      [
+        "e12-delimited-fromobject-urlbytes:prep"
+      ]
+    ]
+  },
+  {
+    "id": "e12-delimited-fromobject-urlbytes:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 640,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "e12-delimited-fromobject-urlbytes:node"
+      ]
+    ]
+  },
+  {
+    "id": "e12-delimited-fromobject-urlbytes:node",
+    "type": "encode",
+    "z": "tab:upgrade",
+    "name": "e12-delimited-fromobject-urlbytes",
+    "protofile": "pf:opts",
+    "protoType": "OptionsType",
+    "delimited": true,
+    "inputConversion": "fromObject",
+    "inputBytesType": "Base64Url",
+    "validationFailure": "warn",
+    "x": 500,
+    "y": 640,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "e13-inline-fromobject:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/e13-inline-fromobject",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 680,
+    "wires": [
+      [
+        "e13-inline-fromobject:prep"
+      ]
+    ]
+  },
+  {
+    "id": "e13-inline-fromobject:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 680,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "e13-inline-fromobject:node"
+      ]
+    ]
+  },
+  {
+    "id": "e13-inline-fromobject:node",
+    "type": "encode",
+    "z": "tab:upgrade",
+    "name": "e13-inline-fromobject",
+    "protofile": "pf:inl",
+    "protoType": "InlineType",
+    "delimited": false,
+    "inputConversion": "fromObject",
+    "inputBytesType": "String",
+    "validationFailure": "warn",
+    "x": 500,
+    "y": 680,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "e14-inline-strict:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/e14-inline-strict",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 720,
+    "wires": [
+      [
+        "e14-inline-strict:prep"
+      ]
+    ]
+  },
+  {
+    "id": "e14-inline-strict:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 720,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "e14-inline-strict:node"
+      ]
+    ]
+  },
+  {
+    "id": "e14-inline-strict:node",
+    "type": "encode",
+    "z": "tab:upgrade",
+    "name": "e14-inline-strict",
+    "protofile": "pf:inl",
+    "protoType": "InlineType",
+    "delimited": false,
+    "inputConversion": "strict",
+    "inputBytesType": "String",
+    "validationFailure": "warn",
+    "x": 500,
+    "y": 720,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "e15-keepcase-true-file:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/e15-keepcase-true-file",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 760,
+    "wires": [
+      [
+        "e15-keepcase-true-file:prep"
+      ]
+    ]
+  },
+  {
+    "id": "e15-keepcase-true-file:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 760,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "e15-keepcase-true-file:node"
+      ]
+    ]
+  },
+  {
+    "id": "e15-keepcase-true-file:node",
+    "type": "encode",
+    "z": "tab:upgrade",
+    "name": "e15-keepcase-true-file",
+    "protofile": "pf:testkeep",
+    "protoType": "TestType",
+    "delimited": false,
+    "inputConversion": "strict",
+    "inputBytesType": "String",
+    "validationFailure": "warn",
+    "x": 500,
+    "y": 760,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "e16-keepcase-false-file-camel:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/e16-keepcase-false-file-camel",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 800,
+    "wires": [
+      [
+        "e16-keepcase-false-file-camel:prep"
+      ]
+    ]
+  },
+  {
+    "id": "e16-keepcase-false-file-camel:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 800,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "e16-keepcase-false-file-camel:node"
+      ]
+    ]
+  },
+  {
+    "id": "e16-keepcase-false-file-camel:node",
+    "type": "encode",
+    "z": "tab:upgrade",
+    "name": "e16-keepcase-false-file-camel",
+    "protofile": "pf:test",
+    "protoType": "TestType",
+    "delimited": false,
+    "inputConversion": "strict",
+    "inputBytesType": "String",
+    "validationFailure": "warn",
+    "x": 500,
+    "y": 800,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "e17-keepcase-false-file-snake-key:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/e17-keepcase-false-file-snake-key",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 840,
+    "wires": [
+      [
+        "e17-keepcase-false-file-snake-key:prep"
+      ]
+    ]
+  },
+  {
+    "id": "e17-keepcase-false-file-snake-key:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 840,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "e17-keepcase-false-file-snake-key:node"
+      ]
+    ]
+  },
+  {
+    "id": "e17-keepcase-false-file-snake-key:node",
+    "type": "encode",
+    "z": "tab:upgrade",
+    "name": "e17-keepcase-false-file-snake-key",
+    "protofile": "pf:test",
+    "protoType": "TestType",
+    "delimited": false,
+    "inputConversion": "strict",
+    "inputBytesType": "String",
+    "validationFailure": "warn",
+    "x": 500,
+    "y": 840,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "e18-keepcase-inline:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/e18-keepcase-inline",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 880,
+    "wires": [
+      [
+        "e18-keepcase-inline:prep"
+      ]
+    ]
+  },
+  {
+    "id": "e18-keepcase-inline:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 880,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "e18-keepcase-inline:node"
+      ]
+    ]
+  },
+  {
+    "id": "e18-keepcase-inline:node",
+    "type": "encode",
+    "z": "tab:upgrade",
+    "name": "e18-keepcase-inline",
+    "protofile": "pf:inlkeep",
+    "protoType": "KeepType",
+    "delimited": false,
+    "inputConversion": "strict",
+    "inputBytesType": "String",
+    "validationFailure": "warn",
+    "x": 500,
+    "y": 880,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "e19-proto2-missing-required-strict:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/e19-proto2-missing-required-strict",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 920,
+    "wires": [
+      [
+        "e19-proto2-missing-required-strict:prep"
+      ]
+    ]
+  },
+  {
+    "id": "e19-proto2-missing-required-strict:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 920,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "e19-proto2-missing-required-strict:node"
+      ]
+    ]
+  },
+  {
+    "id": "e19-proto2-missing-required-strict:node",
+    "type": "encode",
+    "z": "tab:upgrade",
+    "name": "e19-proto2-missing-required-strict",
+    "protofile": "pf:p2",
+    "protoType": "Proto2Type",
+    "delimited": false,
+    "inputConversion": "strict",
+    "inputBytesType": "String",
+    "validationFailure": "warn",
+    "x": 500,
+    "y": 920,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "e20-proto2-missing-required-fromobject:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/e20-proto2-missing-required-fromobject",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 960,
+    "wires": [
+      [
+        "e20-proto2-missing-required-fromobject:prep"
+      ]
+    ]
+  },
+  {
+    "id": "e20-proto2-missing-required-fromobject:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 960,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "e20-proto2-missing-required-fromobject:node"
+      ]
+    ]
+  },
+  {
+    "id": "e20-proto2-missing-required-fromobject:node",
+    "type": "encode",
+    "z": "tab:upgrade",
+    "name": "e20-proto2-missing-required-fromobject",
+    "protofile": "pf:p2",
+    "protoType": "Proto2Type",
+    "delimited": false,
+    "inputConversion": "fromObject",
+    "inputBytesType": "String",
+    "validationFailure": "warn",
+    "x": 500,
+    "y": 960,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "e21-proto2-missing-required-fromobject-error:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/e21-proto2-missing-required-fromobject-error",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 1000,
+    "wires": [
+      [
+        "e21-proto2-missing-required-fromobject-error:prep"
+      ]
+    ]
+  },
+  {
+    "id": "e21-proto2-missing-required-fromobject-error:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 1000,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "e21-proto2-missing-required-fromobject-error:node"
+      ]
+    ]
+  },
+  {
+    "id": "e21-proto2-missing-required-fromobject-error:node",
+    "type": "encode",
+    "z": "tab:upgrade",
+    "name": "e21-proto2-missing-required-fromobject-error",
+    "protofile": "pf:p2",
+    "protoType": "Proto2Type",
+    "delimited": false,
+    "inputConversion": "fromObject",
+    "inputBytesType": "String",
+    "validationFailure": "error",
+    "x": 500,
+    "y": 1000,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "e22-proto2-ok:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/e22-proto2-ok",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 1040,
+    "wires": [
+      [
+        "e22-proto2-ok:prep"
+      ]
+    ]
+  },
+  {
+    "id": "e22-proto2-ok:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 1040,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "e22-proto2-ok:node"
+      ]
+    ]
+  },
+  {
+    "id": "e22-proto2-ok:node",
+    "type": "encode",
+    "z": "tab:upgrade",
+    "name": "e22-proto2-ok",
+    "protofile": "pf:p2",
+    "protoType": "Proto2Type",
+    "delimited": false,
+    "inputConversion": "strict",
+    "inputBytesType": "String",
+    "validationFailure": "warn",
+    "x": 500,
+    "y": 1040,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "e23-empty-type:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/e23-empty-type",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 1080,
+    "wires": [
+      [
+        "e23-empty-type:prep"
+      ]
+    ]
+  },
+  {
+    "id": "e23-empty-type:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 1080,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "e23-empty-type:node"
+      ]
+    ]
+  },
+  {
+    "id": "e23-empty-type:node",
+    "type": "encode",
+    "z": "tab:upgrade",
+    "name": "e23-empty-type",
+    "protofile": "pf:opts",
+    "protoType": "",
+    "delimited": false,
+    "inputConversion": "strict",
+    "inputBytesType": "String",
+    "validationFailure": "warn",
+    "x": 500,
+    "y": 1080,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "e24-missing-type-property:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/e24-missing-type-property",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 1120,
+    "wires": [
+      [
+        "e24-missing-type-property:prep"
+      ]
+    ]
+  },
+  {
+    "id": "e24-missing-type-property:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 1120,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "e24-missing-type-property:node"
+      ]
+    ]
+  },
+  {
+    "id": "e24-missing-type-property:node",
+    "type": "encode",
+    "z": "tab:upgrade",
+    "name": "e24-missing-type-property",
+    "protofile": "pf:opts",
+    "delimited": false,
+    "inputConversion": "strict",
+    "inputBytesType": "String",
+    "validationFailure": "warn",
+    "x": 500,
+    "y": 1120,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "e25-unknown-type:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/e25-unknown-type",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 1160,
+    "wires": [
+      [
+        "e25-unknown-type:prep"
+      ]
+    ]
+  },
+  {
+    "id": "e25-unknown-type:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 1160,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "e25-unknown-type:node"
+      ]
+    ]
+  },
+  {
+    "id": "e25-unknown-type:node",
+    "type": "encode",
+    "z": "tab:upgrade",
+    "name": "e25-unknown-type",
+    "protofile": "pf:opts",
+    "protoType": "NoSuchType",
+    "delimited": false,
+    "inputConversion": "strict",
+    "inputBytesType": "String",
+    "validationFailure": "warn",
+    "x": 500,
+    "y": 1160,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "e26-msg-type-override:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/e26-msg-type-override",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 1200,
+    "wires": [
+      [
+        "e26-msg-type-override:prep"
+      ]
+    ]
+  },
+  {
+    "id": "e26-msg-type-override:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 1200,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "e26-msg-type-override:node"
+      ]
+    ]
+  },
+  {
+    "id": "e26-msg-type-override:node",
+    "type": "encode",
+    "z": "tab:upgrade",
+    "name": "e26-msg-type-override",
+    "protofile": "pf:opts",
+    "protoType": "OptionsType",
+    "delimited": false,
+    "inputConversion": "strict",
+    "inputBytesType": "String",
+    "validationFailure": "warn",
+    "x": 500,
+    "y": 1200,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "e27-invalid-base64:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/e27-invalid-base64",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 1240,
+    "wires": [
+      [
+        "e27-invalid-base64:prep"
+      ]
+    ]
+  },
+  {
+    "id": "e27-invalid-base64:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 1240,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "e27-invalid-base64:node"
+      ]
+    ]
+  },
+  {
+    "id": "e27-invalid-base64:node",
+    "type": "encode",
+    "z": "tab:upgrade",
+    "name": "e27-invalid-base64",
+    "protofile": "pf:opts",
+    "protoType": "OptionsType",
+    "delimited": false,
+    "inputConversion": "fromObject",
+    "inputBytesType": "String",
+    "validationFailure": "warn",
+    "x": 500,
+    "y": 1240,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "e28-protofile-missing:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/e28-protofile-missing",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 1280,
+    "wires": [
+      [
+        "e28-protofile-missing:prep"
+      ]
+    ]
+  },
+  {
+    "id": "e28-protofile-missing:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 1280,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "e28-protofile-missing:node"
+      ]
+    ]
+  },
+  {
+    "id": "e28-protofile-missing:node",
+    "type": "encode",
+    "z": "tab:upgrade",
+    "name": "e28-protofile-missing",
+    "protofile": "pf:missing",
+    "protoType": "OptionsType",
+    "delimited": false,
+    "inputConversion": "strict",
+    "inputBytesType": "String",
+    "validationFailure": "warn",
+    "x": 500,
+    "y": 1280,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "e29-multi-path-file:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/e29-multi-path-file",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 1320,
+    "wires": [
+      [
+        "e29-multi-path-file:prep"
+      ]
+    ]
+  },
+  {
+    "id": "e29-multi-path-file:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 1320,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "e29-multi-path-file:node"
+      ]
+    ]
+  },
+  {
+    "id": "e29-multi-path-file:node",
+    "type": "encode",
+    "z": "tab:upgrade",
+    "name": "e29-multi-path-file",
+    "protofile": "pf:multi",
+    "protoType": "Proto2Type",
+    "delimited": false,
+    "inputConversion": "strict",
+    "inputBytesType": "String",
+    "validationFailure": "warn",
+    "x": 500,
+    "y": 1320,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "e30-payload-not-object:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/e30-payload-not-object",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 1360,
+    "wires": [
+      [
+        "e30-payload-not-object:prep"
+      ]
+    ]
+  },
+  {
+    "id": "e30-payload-not-object:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 1360,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "e30-payload-not-object:node"
+      ]
+    ]
+  },
+  {
+    "id": "e30-payload-not-object:node",
+    "type": "encode",
+    "z": "tab:upgrade",
+    "name": "e30-payload-not-object",
+    "protofile": "pf:opts",
+    "protoType": "OptionsType",
+    "delimited": false,
+    "inputConversion": "strict",
+    "inputBytesType": "String",
+    "validationFailure": "warn",
+    "x": 500,
+    "y": 1360,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "e32-strict-invalid-base64:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/e32-strict-invalid-base64",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 1400,
+    "wires": [
+      [
+        "e32-strict-invalid-base64:prep"
+      ]
+    ]
+  },
+  {
+    "id": "e32-strict-invalid-base64:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 1400,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "e32-strict-invalid-base64:node"
+      ]
+    ]
+  },
+  {
+    "id": "e32-strict-invalid-base64:node",
+    "type": "encode",
+    "z": "tab:upgrade",
+    "name": "e32-strict-invalid-base64",
+    "protofile": "pf:opts",
+    "protoType": "OptionsType",
+    "delimited": false,
+    "inputConversion": "strict",
+    "inputBytesType": "String",
+    "validationFailure": "warn",
+    "x": 500,
+    "y": 1400,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "e33-strict-invalid-base64-base64url-mode:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/e33-strict-invalid-base64-base64url-mode",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 1440,
+    "wires": [
+      [
+        "e33-strict-invalid-base64-base64url-mode:prep"
+      ]
+    ]
+  },
+  {
+    "id": "e33-strict-invalid-base64-base64url-mode:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 1440,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "e33-strict-invalid-base64-base64url-mode:node"
+      ]
+    ]
+  },
+  {
+    "id": "e33-strict-invalid-base64-base64url-mode:node",
+    "type": "encode",
+    "z": "tab:upgrade",
+    "name": "e33-strict-invalid-base64-base64url-mode",
+    "protofile": "pf:opts",
+    "protoType": "OptionsType",
+    "delimited": false,
+    "inputConversion": "strict",
+    "inputBytesType": "Base64Url",
+    "validationFailure": "warn",
+    "x": 500,
+    "y": 1440,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "e31-fromobject-wrong-type:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/e31-fromobject-wrong-type",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 1480,
+    "wires": [
+      [
+        "e31-fromobject-wrong-type:prep"
+      ]
+    ]
+  },
+  {
+    "id": "e31-fromobject-wrong-type:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 1480,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "e31-fromobject-wrong-type:node"
+      ]
+    ]
+  },
+  {
+    "id": "e31-fromobject-wrong-type:node",
+    "type": "encode",
+    "z": "tab:upgrade",
+    "name": "e31-fromobject-wrong-type",
+    "protofile": "pf:opts",
+    "protoType": "OptionsType",
+    "delimited": false,
+    "inputConversion": "fromObject",
+    "inputBytesType": "String",
+    "validationFailure": "warn",
+    "x": 500,
+    "y": 1480,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "d01-defaults:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/d01-defaults",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 1520,
+    "wires": [
+      [
+        "d01-defaults:prep"
+      ]
+    ]
+  },
+  {
+    "id": "d01-defaults:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 1520,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "d01-defaults:node"
+      ]
+    ]
+  },
+  {
+    "id": "d01-defaults:node",
+    "type": "decode",
+    "z": "tab:upgrade",
+    "name": "d01-defaults",
+    "protofile": "pf:opts",
+    "protoType": "OptionsType",
+    "delimited": false,
+    "delimitedOutput": "messages",
+    "enumsType": "String",
+    "longsType": "String",
+    "bytesType": "String",
+    "decodeDefaults": false,
+    "decodeArrays": false,
+    "decodeObjects": false,
+    "decodeOneofs": false,
+    "decodeJson": false,
+    "x": 500,
+    "y": 1520,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "d02-enum-number-long-number-bytes-array:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/d02-enum-number-long-number-bytes-array",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 1560,
+    "wires": [
+      [
+        "d02-enum-number-long-number-bytes-array:prep"
+      ]
+    ]
+  },
+  {
+    "id": "d02-enum-number-long-number-bytes-array:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 1560,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "d02-enum-number-long-number-bytes-array:node"
+      ]
+    ]
+  },
+  {
+    "id": "d02-enum-number-long-number-bytes-array:node",
+    "type": "decode",
+    "z": "tab:upgrade",
+    "name": "d02-enum-number-long-number-bytes-array",
+    "protofile": "pf:opts",
+    "protoType": "OptionsType",
+    "delimited": false,
+    "delimitedOutput": "messages",
+    "enumsType": "Number",
+    "longsType": "Number",
+    "bytesType": "Array",
+    "decodeDefaults": false,
+    "decodeArrays": false,
+    "decodeObjects": false,
+    "decodeOneofs": false,
+    "decodeJson": false,
+    "x": 500,
+    "y": 1560,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "d03-long-bigint-bytes-buffer:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/d03-long-bigint-bytes-buffer",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 1600,
+    "wires": [
+      [
+        "d03-long-bigint-bytes-buffer:prep"
+      ]
+    ]
+  },
+  {
+    "id": "d03-long-bigint-bytes-buffer:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 1600,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "d03-long-bigint-bytes-buffer:node"
+      ]
+    ]
+  },
+  {
+    "id": "d03-long-bigint-bytes-buffer:node",
+    "type": "decode",
+    "z": "tab:upgrade",
+    "name": "d03-long-bigint-bytes-buffer",
+    "protofile": "pf:opts",
+    "protoType": "OptionsType",
+    "delimited": false,
+    "delimitedOutput": "messages",
+    "enumsType": "String",
+    "longsType": "BigInt",
+    "bytesType": "Buffer",
+    "decodeDefaults": false,
+    "decodeArrays": false,
+    "decodeObjects": false,
+    "decodeOneofs": false,
+    "decodeJson": false,
+    "x": 500,
+    "y": 1600,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "d04-long-long-bytes-base64url:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/d04-long-long-bytes-base64url",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 1640,
+    "wires": [
+      [
+        "d04-long-long-bytes-base64url:prep"
+      ]
+    ]
+  },
+  {
+    "id": "d04-long-long-bytes-base64url:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 1640,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "d04-long-long-bytes-base64url:node"
+      ]
+    ]
+  },
+  {
+    "id": "d04-long-long-bytes-base64url:node",
+    "type": "decode",
+    "z": "tab:upgrade",
+    "name": "d04-long-long-bytes-base64url",
+    "protofile": "pf:opts",
+    "protoType": "OptionsType",
+    "delimited": false,
+    "delimitedOutput": "messages",
+    "enumsType": "String",
+    "longsType": "Long",
+    "bytesType": "Base64Url",
+    "decodeDefaults": false,
+    "decodeArrays": false,
+    "decodeObjects": false,
+    "decodeOneofs": false,
+    "decodeJson": false,
+    "x": 500,
+    "y": 1640,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "d05-nested-bytes-base64url:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/d05-nested-bytes-base64url",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 1680,
+    "wires": [
+      [
+        "d05-nested-bytes-base64url:prep"
+      ]
+    ]
+  },
+  {
+    "id": "d05-nested-bytes-base64url:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 1680,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "d05-nested-bytes-base64url:node"
+      ]
+    ]
+  },
+  {
+    "id": "d05-nested-bytes-base64url:node",
+    "type": "decode",
+    "z": "tab:upgrade",
+    "name": "d05-nested-bytes-base64url",
+    "protofile": "pf:opts",
+    "protoType": "OptionsType",
+    "delimited": false,
+    "delimitedOutput": "messages",
+    "enumsType": "String",
+    "longsType": "String",
+    "bytesType": "Base64Url",
+    "decodeDefaults": false,
+    "decodeArrays": false,
+    "decodeObjects": false,
+    "decodeOneofs": false,
+    "decodeJson": false,
+    "x": 500,
+    "y": 1680,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "d06-nested-bytes-base64:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/d06-nested-bytes-base64",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 1720,
+    "wires": [
+      [
+        "d06-nested-bytes-base64:prep"
+      ]
+    ]
+  },
+  {
+    "id": "d06-nested-bytes-base64:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 1720,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "d06-nested-bytes-base64:node"
+      ]
+    ]
+  },
+  {
+    "id": "d06-nested-bytes-base64:node",
+    "type": "decode",
+    "z": "tab:upgrade",
+    "name": "d06-nested-bytes-base64",
+    "protofile": "pf:opts",
+    "protoType": "OptionsType",
+    "delimited": false,
+    "delimitedOutput": "messages",
+    "enumsType": "String",
+    "longsType": "String",
+    "bytesType": "String",
+    "decodeDefaults": false,
+    "decodeArrays": false,
+    "decodeObjects": false,
+    "decodeOneofs": false,
+    "decodeJson": false,
+    "x": 500,
+    "y": 1720,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "d07-defaults-true-empty:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/d07-defaults-true-empty",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 1760,
+    "wires": [
+      [
+        "d07-defaults-true-empty:prep"
+      ]
+    ]
+  },
+  {
+    "id": "d07-defaults-true-empty:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 1760,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "d07-defaults-true-empty:node"
+      ]
+    ]
+  },
+  {
+    "id": "d07-defaults-true-empty:node",
+    "type": "decode",
+    "z": "tab:upgrade",
+    "name": "d07-defaults-true-empty",
+    "protofile": "pf:opts",
+    "protoType": "OptionsType",
+    "delimited": false,
+    "delimitedOutput": "messages",
+    "enumsType": "String",
+    "longsType": "String",
+    "bytesType": "String",
+    "decodeDefaults": true,
+    "decodeArrays": false,
+    "decodeObjects": false,
+    "decodeOneofs": false,
+    "decodeJson": false,
+    "x": 500,
+    "y": 1760,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "d08-arrays-objects-empty:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/d08-arrays-objects-empty",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 1800,
+    "wires": [
+      [
+        "d08-arrays-objects-empty:prep"
+      ]
+    ]
+  },
+  {
+    "id": "d08-arrays-objects-empty:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 1800,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "d08-arrays-objects-empty:node"
+      ]
+    ]
+  },
+  {
+    "id": "d08-arrays-objects-empty:node",
+    "type": "decode",
+    "z": "tab:upgrade",
+    "name": "d08-arrays-objects-empty",
+    "protofile": "pf:opts",
+    "protoType": "OptionsType",
+    "delimited": false,
+    "delimitedOutput": "messages",
+    "enumsType": "String",
+    "longsType": "String",
+    "bytesType": "String",
+    "decodeDefaults": false,
+    "decodeArrays": true,
+    "decodeObjects": true,
+    "decodeOneofs": false,
+    "decodeJson": false,
+    "x": 500,
+    "y": 1800,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "d09-arrays-only-empty:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/d09-arrays-only-empty",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 1840,
+    "wires": [
+      [
+        "d09-arrays-only-empty:prep"
+      ]
+    ]
+  },
+  {
+    "id": "d09-arrays-only-empty:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 1840,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "d09-arrays-only-empty:node"
+      ]
+    ]
+  },
+  {
+    "id": "d09-arrays-only-empty:node",
+    "type": "decode",
+    "z": "tab:upgrade",
+    "name": "d09-arrays-only-empty",
+    "protofile": "pf:opts",
+    "protoType": "OptionsType",
+    "delimited": false,
+    "delimitedOutput": "messages",
+    "enumsType": "String",
+    "longsType": "String",
+    "bytesType": "String",
+    "decodeDefaults": false,
+    "decodeArrays": true,
+    "decodeObjects": false,
+    "decodeOneofs": false,
+    "decodeJson": false,
+    "x": 500,
+    "y": 1840,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "d10-objects-only-empty:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/d10-objects-only-empty",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 1880,
+    "wires": [
+      [
+        "d10-objects-only-empty:prep"
+      ]
+    ]
+  },
+  {
+    "id": "d10-objects-only-empty:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 1880,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "d10-objects-only-empty:node"
+      ]
+    ]
+  },
+  {
+    "id": "d10-objects-only-empty:node",
+    "type": "decode",
+    "z": "tab:upgrade",
+    "name": "d10-objects-only-empty",
+    "protofile": "pf:opts",
+    "protoType": "OptionsType",
+    "delimited": false,
+    "delimitedOutput": "messages",
+    "enumsType": "String",
+    "longsType": "String",
+    "bytesType": "String",
+    "decodeDefaults": false,
+    "decodeArrays": false,
+    "decodeObjects": true,
+    "decodeOneofs": false,
+    "decodeJson": false,
+    "x": 500,
+    "y": 1880,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "d11-oneofs-text:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/d11-oneofs-text",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 1920,
+    "wires": [
+      [
+        "d11-oneofs-text:prep"
+      ]
+    ]
+  },
+  {
+    "id": "d11-oneofs-text:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 1920,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "d11-oneofs-text:node"
+      ]
+    ]
+  },
+  {
+    "id": "d11-oneofs-text:node",
+    "type": "decode",
+    "z": "tab:upgrade",
+    "name": "d11-oneofs-text",
+    "protofile": "pf:opts",
+    "protoType": "OptionsType",
+    "delimited": false,
+    "delimitedOutput": "messages",
+    "enumsType": "String",
+    "longsType": "String",
+    "bytesType": "String",
+    "decodeDefaults": false,
+    "decodeArrays": false,
+    "decodeObjects": false,
+    "decodeOneofs": true,
+    "decodeJson": false,
+    "x": 500,
+    "y": 1920,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "d12-oneofs-count:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/d12-oneofs-count",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 1960,
+    "wires": [
+      [
+        "d12-oneofs-count:prep"
+      ]
+    ]
+  },
+  {
+    "id": "d12-oneofs-count:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 1960,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "d12-oneofs-count:node"
+      ]
+    ]
+  },
+  {
+    "id": "d12-oneofs-count:node",
+    "type": "decode",
+    "z": "tab:upgrade",
+    "name": "d12-oneofs-count",
+    "protofile": "pf:opts",
+    "protoType": "OptionsType",
+    "delimited": false,
+    "delimitedOutput": "messages",
+    "enumsType": "String",
+    "longsType": "String",
+    "bytesType": "String",
+    "decodeDefaults": false,
+    "decodeArrays": false,
+    "decodeObjects": false,
+    "decodeOneofs": true,
+    "decodeJson": false,
+    "x": 500,
+    "y": 1960,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "d13-json-nan:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/d13-json-nan",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 2000,
+    "wires": [
+      [
+        "d13-json-nan:prep"
+      ]
+    ]
+  },
+  {
+    "id": "d13-json-nan:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 2000,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "d13-json-nan:node"
+      ]
+    ]
+  },
+  {
+    "id": "d13-json-nan:node",
+    "type": "decode",
+    "z": "tab:upgrade",
+    "name": "d13-json-nan",
+    "protofile": "pf:opts",
+    "protoType": "OptionsType",
+    "delimited": false,
+    "delimitedOutput": "messages",
+    "enumsType": "String",
+    "longsType": "String",
+    "bytesType": "String",
+    "decodeDefaults": false,
+    "decodeArrays": false,
+    "decodeObjects": false,
+    "decodeOneofs": false,
+    "decodeJson": true,
+    "x": 500,
+    "y": 2000,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "d14-json-off-nan:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/d14-json-off-nan",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 2040,
+    "wires": [
+      [
+        "d14-json-off-nan:prep"
+      ]
+    ]
+  },
+  {
+    "id": "d14-json-off-nan:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 2040,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "d14-json-off-nan:node"
+      ]
+    ]
+  },
+  {
+    "id": "d14-json-off-nan:node",
+    "type": "decode",
+    "z": "tab:upgrade",
+    "name": "d14-json-off-nan",
+    "protofile": "pf:opts",
+    "protoType": "OptionsType",
+    "delimited": false,
+    "delimitedOutput": "messages",
+    "enumsType": "String",
+    "longsType": "String",
+    "bytesType": "String",
+    "decodeDefaults": false,
+    "decodeArrays": false,
+    "decodeObjects": false,
+    "decodeOneofs": false,
+    "decodeJson": false,
+    "x": 500,
+    "y": 2040,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "d15-json-infinity:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/d15-json-infinity",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 2080,
+    "wires": [
+      [
+        "d15-json-infinity:prep"
+      ]
+    ]
+  },
+  {
+    "id": "d15-json-infinity:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 2080,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "d15-json-infinity:node"
+      ]
+    ]
+  },
+  {
+    "id": "d15-json-infinity:node",
+    "type": "decode",
+    "z": "tab:upgrade",
+    "name": "d15-json-infinity",
+    "protofile": "pf:opts",
+    "protoType": "OptionsType",
+    "delimited": false,
+    "delimitedOutput": "messages",
+    "enumsType": "String",
+    "longsType": "String",
+    "bytesType": "String",
+    "decodeDefaults": false,
+    "decodeArrays": false,
+    "decodeObjects": false,
+    "decodeOneofs": false,
+    "decodeJson": true,
+    "x": 500,
+    "y": 2080,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "d16-all-options:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/d16-all-options",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 2120,
+    "wires": [
+      [
+        "d16-all-options:prep"
+      ]
+    ]
+  },
+  {
+    "id": "d16-all-options:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 2120,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "d16-all-options:node"
+      ]
+    ]
+  },
+  {
+    "id": "d16-all-options:node",
+    "type": "decode",
+    "z": "tab:upgrade",
+    "name": "d16-all-options",
+    "protofile": "pf:opts",
+    "protoType": "OptionsType",
+    "delimited": false,
+    "delimitedOutput": "messages",
+    "enumsType": "Number",
+    "longsType": "BigInt",
+    "bytesType": "Buffer",
+    "decodeDefaults": true,
+    "decodeArrays": true,
+    "decodeObjects": true,
+    "decodeOneofs": true,
+    "decodeJson": true,
+    "x": 500,
+    "y": 2120,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "d17-delimited-messages:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/d17-delimited-messages",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 2160,
+    "wires": [
+      [
+        "d17-delimited-messages:prep"
+      ]
+    ]
+  },
+  {
+    "id": "d17-delimited-messages:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 2160,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "d17-delimited-messages:node"
+      ]
+    ]
+  },
+  {
+    "id": "d17-delimited-messages:node",
+    "type": "decode",
+    "z": "tab:upgrade",
+    "name": "d17-delimited-messages",
+    "protofile": "pf:opts",
+    "protoType": "OptionsType",
+    "delimited": true,
+    "delimitedOutput": "messages",
+    "enumsType": "String",
+    "longsType": "String",
+    "bytesType": "String",
+    "decodeDefaults": false,
+    "decodeArrays": false,
+    "decodeObjects": false,
+    "decodeOneofs": false,
+    "decodeJson": false,
+    "x": 500,
+    "y": 2160,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "d18-delimited-array:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/d18-delimited-array",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 2200,
+    "wires": [
+      [
+        "d18-delimited-array:prep"
+      ]
+    ]
+  },
+  {
+    "id": "d18-delimited-array:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 2200,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "d18-delimited-array:node"
+      ]
+    ]
+  },
+  {
+    "id": "d18-delimited-array:node",
+    "type": "decode",
+    "z": "tab:upgrade",
+    "name": "d18-delimited-array",
+    "protofile": "pf:opts",
+    "protoType": "OptionsType",
+    "delimited": true,
+    "delimitedOutput": "array",
+    "enumsType": "String",
+    "longsType": "String",
+    "bytesType": "String",
+    "decodeDefaults": false,
+    "decodeArrays": false,
+    "decodeObjects": false,
+    "decodeOneofs": false,
+    "decodeJson": false,
+    "x": 500,
+    "y": 2200,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "d19-delimited-empty:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/d19-delimited-empty",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 2240,
+    "wires": [
+      [
+        "d19-delimited-empty:prep"
+      ]
+    ]
+  },
+  {
+    "id": "d19-delimited-empty:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 2240,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "d19-delimited-empty:node"
+      ]
+    ]
+  },
+  {
+    "id": "d19-delimited-empty:node",
+    "type": "decode",
+    "z": "tab:upgrade",
+    "name": "d19-delimited-empty",
+    "protofile": "pf:opts",
+    "protoType": "OptionsType",
+    "delimited": true,
+    "delimitedOutput": "messages",
+    "enumsType": "String",
+    "longsType": "String",
+    "bytesType": "String",
+    "decodeDefaults": false,
+    "decodeArrays": false,
+    "decodeObjects": false,
+    "decodeOneofs": false,
+    "decodeJson": false,
+    "x": 500,
+    "y": 2240,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "d20-delimited-truncated:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/d20-delimited-truncated",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 2280,
+    "wires": [
+      [
+        "d20-delimited-truncated:prep"
+      ]
+    ]
+  },
+  {
+    "id": "d20-delimited-truncated:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 2280,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "d20-delimited-truncated:node"
+      ]
+    ]
+  },
+  {
+    "id": "d20-delimited-truncated:node",
+    "type": "decode",
+    "z": "tab:upgrade",
+    "name": "d20-delimited-truncated",
+    "protofile": "pf:opts",
+    "protoType": "OptionsType",
+    "delimited": true,
+    "delimitedOutput": "messages",
+    "enumsType": "String",
+    "longsType": "String",
+    "bytesType": "String",
+    "decodeDefaults": false,
+    "decodeArrays": false,
+    "decodeObjects": false,
+    "decodeOneofs": false,
+    "decodeJson": false,
+    "x": 500,
+    "y": 2280,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "d21-delimited-partial-middle-proto2:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/d21-delimited-partial-middle-proto2",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 2320,
+    "wires": [
+      [
+        "d21-delimited-partial-middle-proto2:prep"
+      ]
+    ]
+  },
+  {
+    "id": "d21-delimited-partial-middle-proto2:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 2320,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "d21-delimited-partial-middle-proto2:node"
+      ]
+    ]
+  },
+  {
+    "id": "d21-delimited-partial-middle-proto2:node",
+    "type": "decode",
+    "z": "tab:upgrade",
+    "name": "d21-delimited-partial-middle-proto2",
+    "protofile": "pf:p2",
+    "protoType": "Proto2Type",
+    "delimited": true,
+    "delimitedOutput": "messages",
+    "enumsType": "String",
+    "longsType": "String",
+    "bytesType": "String",
+    "decodeDefaults": false,
+    "decodeArrays": false,
+    "decodeObjects": false,
+    "decodeOneofs": false,
+    "decodeJson": false,
+    "x": 500,
+    "y": 2320,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "d22-delimited-partial-first-proto2-array:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/d22-delimited-partial-first-proto2-array",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 2360,
+    "wires": [
+      [
+        "d22-delimited-partial-first-proto2-array:prep"
+      ]
+    ]
+  },
+  {
+    "id": "d22-delimited-partial-first-proto2-array:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 2360,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "d22-delimited-partial-first-proto2-array:node"
+      ]
+    ]
+  },
+  {
+    "id": "d22-delimited-partial-first-proto2-array:node",
+    "type": "decode",
+    "z": "tab:upgrade",
+    "name": "d22-delimited-partial-first-proto2-array",
+    "protofile": "pf:p2",
+    "protoType": "Proto2Type",
+    "delimited": true,
+    "delimitedOutput": "array",
+    "enumsType": "String",
+    "longsType": "String",
+    "bytesType": "String",
+    "decodeDefaults": false,
+    "decodeArrays": false,
+    "decodeObjects": false,
+    "decodeOneofs": false,
+    "decodeJson": false,
+    "x": 500,
+    "y": 2360,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "d23-proto2-top-level-missing-required:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/d23-proto2-top-level-missing-required",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 2400,
+    "wires": [
+      [
+        "d23-proto2-top-level-missing-required:prep"
+      ]
+    ]
+  },
+  {
+    "id": "d23-proto2-top-level-missing-required:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 2400,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "d23-proto2-top-level-missing-required:node"
+      ]
+    ]
+  },
+  {
+    "id": "d23-proto2-top-level-missing-required:node",
+    "type": "decode",
+    "z": "tab:upgrade",
+    "name": "d23-proto2-top-level-missing-required",
+    "protofile": "pf:p2",
+    "protoType": "Proto2Type",
+    "delimited": false,
+    "delimitedOutput": "messages",
+    "enumsType": "String",
+    "longsType": "String",
+    "bytesType": "String",
+    "decodeDefaults": false,
+    "decodeArrays": false,
+    "decodeObjects": false,
+    "decodeOneofs": false,
+    "decodeJson": false,
+    "x": 500,
+    "y": 2400,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "d24-proto2-ok:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/d24-proto2-ok",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 2440,
+    "wires": [
+      [
+        "d24-proto2-ok:prep"
+      ]
+    ]
+  },
+  {
+    "id": "d24-proto2-ok:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 2440,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "d24-proto2-ok:node"
+      ]
+    ]
+  },
+  {
+    "id": "d24-proto2-ok:node",
+    "type": "decode",
+    "z": "tab:upgrade",
+    "name": "d24-proto2-ok",
+    "protofile": "pf:p2",
+    "protoType": "Proto2Type",
+    "delimited": false,
+    "delimitedOutput": "messages",
+    "enumsType": "String",
+    "longsType": "String",
+    "bytesType": "String",
+    "decodeDefaults": true,
+    "decodeArrays": false,
+    "decodeObjects": false,
+    "decodeOneofs": false,
+    "decodeJson": false,
+    "x": 500,
+    "y": 2440,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "d25-nested-missing-required-inline:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/d25-nested-missing-required-inline",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 2480,
+    "wires": [
+      [
+        "d25-nested-missing-required-inline:prep"
+      ]
+    ]
+  },
+  {
+    "id": "d25-nested-missing-required-inline:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 2480,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "d25-nested-missing-required-inline:node"
+      ]
+    ]
+  },
+  {
+    "id": "d25-nested-missing-required-inline:node",
+    "type": "decode",
+    "z": "tab:upgrade",
+    "name": "d25-nested-missing-required-inline",
+    "protofile": "pf:inlp2",
+    "protoType": "Outer",
+    "delimited": false,
+    "delimitedOutput": "messages",
+    "enumsType": "String",
+    "longsType": "String",
+    "bytesType": "String",
+    "decodeDefaults": false,
+    "decodeArrays": false,
+    "decodeObjects": false,
+    "decodeOneofs": false,
+    "decodeJson": false,
+    "x": 500,
+    "y": 2480,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "d26-nested-present-ok-inline:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/d26-nested-present-ok-inline",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 2520,
+    "wires": [
+      [
+        "d26-nested-present-ok-inline:prep"
+      ]
+    ]
+  },
+  {
+    "id": "d26-nested-present-ok-inline:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 2520,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "d26-nested-present-ok-inline:node"
+      ]
+    ]
+  },
+  {
+    "id": "d26-nested-present-ok-inline:node",
+    "type": "decode",
+    "z": "tab:upgrade",
+    "name": "d26-nested-present-ok-inline",
+    "protofile": "pf:inlp2",
+    "protoType": "Outer",
+    "delimited": false,
+    "delimitedOutput": "messages",
+    "enumsType": "String",
+    "longsType": "String",
+    "bytesType": "String",
+    "decodeDefaults": false,
+    "decodeArrays": false,
+    "decodeObjects": false,
+    "decodeOneofs": false,
+    "decodeJson": false,
+    "x": 500,
+    "y": 2520,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "d27-invalid-wire:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/d27-invalid-wire",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 2560,
+    "wires": [
+      [
+        "d27-invalid-wire:prep"
+      ]
+    ]
+  },
+  {
+    "id": "d27-invalid-wire:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 2560,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "d27-invalid-wire:node"
+      ]
+    ]
+  },
+  {
+    "id": "d27-invalid-wire:node",
+    "type": "decode",
+    "z": "tab:upgrade",
+    "name": "d27-invalid-wire",
+    "protofile": "pf:opts",
+    "protoType": "OptionsType",
+    "delimited": false,
+    "delimitedOutput": "messages",
+    "enumsType": "String",
+    "longsType": "String",
+    "bytesType": "String",
+    "decodeDefaults": false,
+    "decodeArrays": false,
+    "decodeObjects": false,
+    "decodeOneofs": false,
+    "decodeJson": false,
+    "x": 500,
+    "y": 2560,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "d28-payload-string-not-buffer:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/d28-payload-string-not-buffer",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 2600,
+    "wires": [
+      [
+        "d28-payload-string-not-buffer:prep"
+      ]
+    ]
+  },
+  {
+    "id": "d28-payload-string-not-buffer:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 2600,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "d28-payload-string-not-buffer:node"
+      ]
+    ]
+  },
+  {
+    "id": "d28-payload-string-not-buffer:node",
+    "type": "decode",
+    "z": "tab:upgrade",
+    "name": "d28-payload-string-not-buffer",
+    "protofile": "pf:opts",
+    "protoType": "OptionsType",
+    "delimited": false,
+    "delimitedOutput": "messages",
+    "enumsType": "String",
+    "longsType": "String",
+    "bytesType": "String",
+    "decodeDefaults": false,
+    "decodeArrays": false,
+    "decodeObjects": false,
+    "decodeOneofs": false,
+    "decodeJson": false,
+    "x": 500,
+    "y": 2600,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "d29-delimited-payload-string-not-buffer:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/d29-delimited-payload-string-not-buffer",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 2640,
+    "wires": [
+      [
+        "d29-delimited-payload-string-not-buffer:prep"
+      ]
+    ]
+  },
+  {
+    "id": "d29-delimited-payload-string-not-buffer:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 2640,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "d29-delimited-payload-string-not-buffer:node"
+      ]
+    ]
+  },
+  {
+    "id": "d29-delimited-payload-string-not-buffer:node",
+    "type": "decode",
+    "z": "tab:upgrade",
+    "name": "d29-delimited-payload-string-not-buffer",
+    "protofile": "pf:opts",
+    "protoType": "OptionsType",
+    "delimited": true,
+    "delimitedOutput": "messages",
+    "enumsType": "String",
+    "longsType": "String",
+    "bytesType": "String",
+    "decodeDefaults": false,
+    "decodeArrays": false,
+    "decodeObjects": false,
+    "decodeOneofs": false,
+    "decodeJson": false,
+    "x": 500,
+    "y": 2640,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "d30-empty-type:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/d30-empty-type",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 2680,
+    "wires": [
+      [
+        "d30-empty-type:prep"
+      ]
+    ]
+  },
+  {
+    "id": "d30-empty-type:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 2680,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "d30-empty-type:node"
+      ]
+    ]
+  },
+  {
+    "id": "d30-empty-type:node",
+    "type": "decode",
+    "z": "tab:upgrade",
+    "name": "d30-empty-type",
+    "protofile": "pf:opts",
+    "protoType": "",
+    "delimited": false,
+    "delimitedOutput": "messages",
+    "enumsType": "String",
+    "longsType": "String",
+    "bytesType": "String",
+    "decodeDefaults": false,
+    "decodeArrays": false,
+    "decodeObjects": false,
+    "decodeOneofs": false,
+    "decodeJson": false,
+    "x": 500,
+    "y": 2680,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "d31-missing-type-property:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/d31-missing-type-property",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 2720,
+    "wires": [
+      [
+        "d31-missing-type-property:prep"
+      ]
+    ]
+  },
+  {
+    "id": "d31-missing-type-property:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 2720,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "d31-missing-type-property:node"
+      ]
+    ]
+  },
+  {
+    "id": "d31-missing-type-property:node",
+    "type": "decode",
+    "z": "tab:upgrade",
+    "name": "d31-missing-type-property",
+    "protofile": "pf:opts",
+    "delimited": false,
+    "delimitedOutput": "messages",
+    "enumsType": "String",
+    "longsType": "String",
+    "bytesType": "String",
+    "decodeDefaults": false,
+    "decodeArrays": false,
+    "decodeObjects": false,
+    "decodeOneofs": false,
+    "decodeJson": false,
+    "x": 500,
+    "y": 2720,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "d32-unknown-type:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/d32-unknown-type",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 2760,
+    "wires": [
+      [
+        "d32-unknown-type:prep"
+      ]
+    ]
+  },
+  {
+    "id": "d32-unknown-type:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 2760,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "d32-unknown-type:node"
+      ]
+    ]
+  },
+  {
+    "id": "d32-unknown-type:node",
+    "type": "decode",
+    "z": "tab:upgrade",
+    "name": "d32-unknown-type",
+    "protofile": "pf:opts",
+    "protoType": "NoSuchType",
+    "delimited": false,
+    "delimitedOutput": "messages",
+    "enumsType": "String",
+    "longsType": "String",
+    "bytesType": "String",
+    "decodeDefaults": false,
+    "decodeArrays": false,
+    "decodeObjects": false,
+    "decodeOneofs": false,
+    "decodeJson": false,
+    "x": 500,
+    "y": 2760,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "d33-keepcase-true-file:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/d33-keepcase-true-file",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 2800,
+    "wires": [
+      [
+        "d33-keepcase-true-file:prep"
+      ]
+    ]
+  },
+  {
+    "id": "d33-keepcase-true-file:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 2800,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "d33-keepcase-true-file:node"
+      ]
+    ]
+  },
+  {
+    "id": "d33-keepcase-true-file:node",
+    "type": "decode",
+    "z": "tab:upgrade",
+    "name": "d33-keepcase-true-file",
+    "protofile": "pf:testkeep",
+    "protoType": "TestType",
+    "delimited": false,
+    "delimitedOutput": "messages",
+    "enumsType": "String",
+    "longsType": "String",
+    "bytesType": "String",
+    "decodeDefaults": false,
+    "decodeArrays": false,
+    "decodeObjects": false,
+    "decodeOneofs": false,
+    "decodeJson": false,
+    "x": 500,
+    "y": 2800,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "d34-keepcase-false-file:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/d34-keepcase-false-file",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 2840,
+    "wires": [
+      [
+        "d34-keepcase-false-file:prep"
+      ]
+    ]
+  },
+  {
+    "id": "d34-keepcase-false-file:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 2840,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "d34-keepcase-false-file:node"
+      ]
+    ]
+  },
+  {
+    "id": "d34-keepcase-false-file:node",
+    "type": "decode",
+    "z": "tab:upgrade",
+    "name": "d34-keepcase-false-file",
+    "protofile": "pf:test",
+    "protoType": "TestType",
+    "delimited": false,
+    "delimitedOutput": "messages",
+    "enumsType": "String",
+    "longsType": "String",
+    "bytesType": "String",
+    "decodeDefaults": false,
+    "decodeArrays": false,
+    "decodeObjects": false,
+    "decodeOneofs": false,
+    "decodeJson": false,
+    "x": 500,
+    "y": 2840,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "d35-inline:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/d35-inline",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 2880,
+    "wires": [
+      [
+        "d35-inline:prep"
+      ]
+    ]
+  },
+  {
+    "id": "d35-inline:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 2880,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "d35-inline:node"
+      ]
+    ]
+  },
+  {
+    "id": "d35-inline:node",
+    "type": "decode",
+    "z": "tab:upgrade",
+    "name": "d35-inline",
+    "protofile": "pf:inl",
+    "protoType": "InlineType",
+    "delimited": false,
+    "delimitedOutput": "messages",
+    "enumsType": "String",
+    "longsType": "Number",
+    "bytesType": "String",
+    "decodeDefaults": false,
+    "decodeArrays": false,
+    "decodeObjects": false,
+    "decodeOneofs": false,
+    "decodeJson": false,
+    "x": 500,
+    "y": 2880,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "d36-msg-type-override:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/d36-msg-type-override",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 2920,
+    "wires": [
+      [
+        "d36-msg-type-override:prep"
+      ]
+    ]
+  },
+  {
+    "id": "d36-msg-type-override:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 2920,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "d36-msg-type-override:node"
+      ]
+    ]
+  },
+  {
+    "id": "d36-msg-type-override:node",
+    "type": "decode",
+    "z": "tab:upgrade",
+    "name": "d36-msg-type-override",
+    "protofile": "pf:opts",
+    "protoType": "OptionsType",
+    "delimited": false,
+    "delimitedOutput": "messages",
+    "enumsType": "String",
+    "longsType": "String",
+    "bytesType": "String",
+    "decodeDefaults": false,
+    "decodeArrays": false,
+    "decodeObjects": false,
+    "decodeOneofs": false,
+    "decodeJson": false,
+    "x": 500,
+    "y": 2920,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "d37-protofile-missing:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/d37-protofile-missing",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 2960,
+    "wires": [
+      [
+        "d37-protofile-missing:prep"
+      ]
+    ]
+  },
+  {
+    "id": "d37-protofile-missing:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 2960,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "d37-protofile-missing:node"
+      ]
+    ]
+  },
+  {
+    "id": "d37-protofile-missing:node",
+    "type": "decode",
+    "z": "tab:upgrade",
+    "name": "d37-protofile-missing",
+    "protofile": "pf:missing",
+    "protoType": "OptionsType",
+    "delimited": false,
+    "delimitedOutput": "messages",
+    "enumsType": "String",
+    "longsType": "String",
+    "bytesType": "String",
+    "decodeDefaults": false,
+    "decodeArrays": false,
+    "decodeObjects": false,
+    "decodeOneofs": false,
+    "decodeJson": false,
+    "x": 500,
+    "y": 2960,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "d38-payload-empty-buffer:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/d38-payload-empty-buffer",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 3000,
+    "wires": [
+      [
+        "d38-payload-empty-buffer:prep"
+      ]
+    ]
+  },
+  {
+    "id": "d38-payload-empty-buffer:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 3000,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "d38-payload-empty-buffer:node"
+      ]
+    ]
+  },
+  {
+    "id": "d38-payload-empty-buffer:node",
+    "type": "decode",
+    "z": "tab:upgrade",
+    "name": "d38-payload-empty-buffer",
+    "protofile": "pf:opts",
+    "protoType": "OptionsType",
+    "delimited": false,
+    "delimitedOutput": "messages",
+    "enumsType": "String",
+    "longsType": "String",
+    "bytesType": "String",
+    "decodeDefaults": false,
+    "decodeArrays": false,
+    "decodeObjects": false,
+    "decodeOneofs": false,
+    "decodeJson": false,
+    "x": 500,
+    "y": 3000,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "e34-inline-unused-unresolved-type:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/e34-inline-unused-unresolved-type",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 3040,
+    "wires": [
+      [
+        "e34-inline-unused-unresolved-type:prep"
+      ]
+    ]
+  },
+  {
+    "id": "e34-inline-unused-unresolved-type:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 3040,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "e34-inline-unused-unresolved-type:node"
+      ]
+    ]
+  },
+  {
+    "id": "e34-inline-unused-unresolved-type:node",
+    "type": "encode",
+    "z": "tab:upgrade",
+    "name": "e34-inline-unused-unresolved-type",
+    "protofile": "pf:inlunused",
+    "protoType": "Used",
+    "delimited": false,
+    "inputConversion": "fromObject",
+    "inputBytesType": "String",
+    "validationFailure": "warn",
+    "x": 500,
+    "y": 3040,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "d39-defaults-nan-inf-json-off:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/d39-defaults-nan-inf-json-off",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 3080,
+    "wires": [
+      [
+        "d39-defaults-nan-inf-json-off:prep"
+      ]
+    ]
+  },
+  {
+    "id": "d39-defaults-nan-inf-json-off:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 3080,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "d39-defaults-nan-inf-json-off:node"
+      ]
+    ]
+  },
+  {
+    "id": "d39-defaults-nan-inf-json-off:node",
+    "type": "decode",
+    "z": "tab:upgrade",
+    "name": "d39-defaults-nan-inf-json-off",
+    "protofile": "pf:inldef",
+    "protoType": "DefaultsType",
+    "delimited": false,
+    "delimitedOutput": "messages",
+    "enumsType": "String",
+    "longsType": "String",
+    "bytesType": "String",
+    "decodeDefaults": true,
+    "decodeArrays": false,
+    "decodeObjects": false,
+    "decodeOneofs": false,
+    "decodeJson": false,
+    "x": 500,
+    "y": 3080,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "d40-defaults-nan-inf-json-on:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/d40-defaults-nan-inf-json-on",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 3120,
+    "wires": [
+      [
+        "d40-defaults-nan-inf-json-on:prep"
+      ]
+    ]
+  },
+  {
+    "id": "d40-defaults-nan-inf-json-on:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 3120,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "d40-defaults-nan-inf-json-on:node"
+      ]
+    ]
+  },
+  {
+    "id": "d40-defaults-nan-inf-json-on:node",
+    "type": "decode",
+    "z": "tab:upgrade",
+    "name": "d40-defaults-nan-inf-json-on",
+    "protofile": "pf:inldef",
+    "protoType": "DefaultsType",
+    "delimited": false,
+    "delimitedOutput": "messages",
+    "enumsType": "String",
+    "longsType": "String",
+    "bytesType": "String",
+    "decodeDefaults": true,
+    "decodeArrays": false,
+    "decodeObjects": false,
+    "decodeOneofs": false,
+    "decodeJson": true,
+    "x": 500,
+    "y": 3120,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "d41-defaults-bytes-base64url:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/d41-defaults-bytes-base64url",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 3160,
+    "wires": [
+      [
+        "d41-defaults-bytes-base64url:prep"
+      ]
+    ]
+  },
+  {
+    "id": "d41-defaults-bytes-base64url:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 3160,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "d41-defaults-bytes-base64url:node"
+      ]
+    ]
+  },
+  {
+    "id": "d41-defaults-bytes-base64url:node",
+    "type": "decode",
+    "z": "tab:upgrade",
+    "name": "d41-defaults-bytes-base64url",
+    "protofile": "pf:inldef",
+    "protoType": "DefaultsType",
+    "delimited": false,
+    "delimitedOutput": "messages",
+    "enumsType": "String",
+    "longsType": "String",
+    "bytesType": "Base64Url",
+    "decodeDefaults": true,
+    "decodeArrays": false,
+    "decodeObjects": false,
+    "decodeOneofs": false,
+    "decodeJson": true,
+    "x": 500,
+    "y": 3160,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "d42-enum-alias-proto-file:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/d42-enum-alias-proto-file",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 3200,
+    "wires": [
+      [
+        "d42-enum-alias-proto-file:prep"
+      ]
+    ]
+  },
+  {
+    "id": "d42-enum-alias-proto-file:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 3200,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "d42-enum-alias-proto-file:node"
+      ]
+    ]
+  },
+  {
+    "id": "d42-enum-alias-proto-file:node",
+    "type": "decode",
+    "z": "tab:upgrade",
+    "name": "d42-enum-alias-proto-file",
+    "protofile": "pf:alias",
+    "protoType": "AliasType",
+    "delimited": false,
+    "delimitedOutput": "messages",
+    "enumsType": "String",
+    "longsType": "String",
+    "bytesType": "String",
+    "decodeDefaults": false,
+    "decodeArrays": false,
+    "decodeObjects": false,
+    "decodeOneofs": false,
+    "decodeJson": false,
+    "x": 500,
+    "y": 3200,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "d43-enum-alias-json-descriptor:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/d43-enum-alias-json-descriptor",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 3240,
+    "wires": [
+      [
+        "d43-enum-alias-json-descriptor:prep"
+      ]
+    ]
+  },
+  {
+    "id": "d43-enum-alias-json-descriptor:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 3240,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "d43-enum-alias-json-descriptor:node"
+      ]
+    ]
+  },
+  {
+    "id": "d43-enum-alias-json-descriptor:node",
+    "type": "decode",
+    "z": "tab:upgrade",
+    "name": "d43-enum-alias-json-descriptor",
+    "protofile": "pf:aliasjson",
+    "protoType": "AliasType",
+    "delimited": false,
+    "delimitedOutput": "messages",
+    "enumsType": "String",
+    "longsType": "String",
+    "bytesType": "String",
+    "decodeDefaults": false,
+    "decodeArrays": false,
+    "decodeObjects": false,
+    "decodeOneofs": false,
+    "decodeJson": false,
+    "x": 500,
+    "y": 3240,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "d44-inline-unused-unresolved-type:in",
+    "type": "http in",
+    "z": "tab:upgrade",
+    "name": "",
+    "url": "/case/d44-inline-unused-unresolved-type",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 100,
+    "y": 3280,
+    "wires": [
+      [
+        "d44-inline-unused-unresolved-type:prep"
+      ]
+    ]
+  },
+  {
+    "id": "d44-inline-unused-unresolved-type:prep",
+    "type": "function",
+    "z": "tab:upgrade",
+    "name": "prep",
+    "func": "function rev(v){ if(v&&typeof v==='object'){ if(typeof v.$hex==='string'&&Object.keys(v).length===1) return Buffer.from(v.$hex,'hex'); if(Array.isArray(v)) return v.map(rev); const o={}; for(const k of Object.keys(v)) o[k]=rev(v[k]); return o;} return v; }\nconst b = msg.req.body || {};\nconst out = { topic: msg.req.path.split('/').pop(), payload: rev(b.payload) };\nif (b.protobufType !== undefined) out.protobufType = b.protobufType;\nmsg.payload = 'ok';\nreturn [msg, out];",
+    "outputs": 2,
+    "timeout": 0,
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 300,
+    "y": 3280,
+    "wires": [
+      [
+        "http:resp"
+      ],
+      [
+        "d44-inline-unused-unresolved-type:node"
+      ]
+    ]
+  },
+  {
+    "id": "d44-inline-unused-unresolved-type:node",
+    "type": "decode",
+    "z": "tab:upgrade",
+    "name": "d44-inline-unused-unresolved-type",
+    "protofile": "pf:inlunused",
+    "protoType": "Used",
+    "delimited": false,
+    "delimitedOutput": "messages",
+    "enumsType": "String",
+    "longsType": "String",
+    "bytesType": "String",
+    "decodeDefaults": false,
+    "decodeArrays": false,
+    "decodeObjects": false,
+    "decodeOneofs": false,
+    "decodeJson": false,
+    "x": 500,
+    "y": 3280,
+    "wires": [
+      [
+        "post:out"
+      ]
+    ]
+  },
+  {
+    "id": "complete:all",
+    "type": "complete",
+    "z": "tab:upgrade",
+    "name": "",
+    "scope": [
+      "e01-strict-ok:node",
+      "e02-strict-string-enum-warn:node",
+      "e03-strict-invalid-error:node",
+      "e04-fromobject-full:node",
+      "e05-fromobject-base64url:node",
+      "e06-strict-base64url:node",
+      "e07-strict-string-urlalphabet:node",
+      "e08-delimited-array:node",
+      "e09-delimited-single-object:node",
+      "e10-delimited-invalid-warn:node",
+      "e11-delimited-invalid-error:node",
+      "e12-delimited-fromobject-urlbytes:node",
+      "e13-inline-fromobject:node",
+      "e14-inline-strict:node",
+      "e15-keepcase-true-file:node",
+      "e16-keepcase-false-file-camel:node",
+      "e17-keepcase-false-file-snake-key:node",
+      "e18-keepcase-inline:node",
+      "e19-proto2-missing-required-strict:node",
+      "e20-proto2-missing-required-fromobject:node",
+      "e21-proto2-missing-required-fromobject-error:node",
+      "e22-proto2-ok:node",
+      "e23-empty-type:node",
+      "e24-missing-type-property:node",
+      "e25-unknown-type:node",
+      "e26-msg-type-override:node",
+      "e27-invalid-base64:node",
+      "e28-protofile-missing:node",
+      "e29-multi-path-file:node",
+      "e30-payload-not-object:node",
+      "e32-strict-invalid-base64:node",
+      "e33-strict-invalid-base64-base64url-mode:node",
+      "e31-fromobject-wrong-type:node",
+      "d01-defaults:node",
+      "d02-enum-number-long-number-bytes-array:node",
+      "d03-long-bigint-bytes-buffer:node",
+      "d04-long-long-bytes-base64url:node",
+      "d05-nested-bytes-base64url:node",
+      "d06-nested-bytes-base64:node",
+      "d07-defaults-true-empty:node",
+      "d08-arrays-objects-empty:node",
+      "d09-arrays-only-empty:node",
+      "d10-objects-only-empty:node",
+      "d11-oneofs-text:node",
+      "d12-oneofs-count:node",
+      "d13-json-nan:node",
+      "d14-json-off-nan:node",
+      "d15-json-infinity:node",
+      "d16-all-options:node",
+      "d17-delimited-messages:node",
+      "d18-delimited-array:node",
+      "d19-delimited-empty:node",
+      "d20-delimited-truncated:node",
+      "d21-delimited-partial-middle-proto2:node",
+      "d22-delimited-partial-first-proto2-array:node",
+      "d23-proto2-top-level-missing-required:node",
+      "d24-proto2-ok:node",
+      "d25-nested-missing-required-inline:node",
+      "d26-nested-present-ok-inline:node",
+      "d27-invalid-wire:node",
+      "d28-payload-string-not-buffer:node",
+      "d29-delimited-payload-string-not-buffer:node",
+      "d30-empty-type:node",
+      "d31-missing-type-property:node",
+      "d32-unknown-type:node",
+      "d33-keepcase-true-file:node",
+      "d34-keepcase-false-file:node",
+      "d35-inline:node",
+      "d36-msg-type-override:node",
+      "d37-protofile-missing:node",
+      "d38-payload-empty-buffer:node",
+      "e34-inline-unused-unresolved-type:node",
+      "d39-defaults-nan-inf-json-off:node",
+      "d40-defaults-nan-inf-json-on:node",
+      "d41-defaults-bytes-base64url:node",
+      "d42-enum-alias-proto-file:node",
+      "d43-enum-alias-json-descriptor:node",
+      "d44-inline-unused-unresolved-type:node"
+    ],
+    "uncaught": false,
+    "x": 500,
+    "y": 80,
+    "wires": [
+      [
+        "post:complete"
+      ]
+    ]
+  }
+]
