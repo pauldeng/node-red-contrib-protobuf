@@ -1,7 +1,7 @@
 const protobufjs = require('protobufjs');
 const protojson = require('protobufjs/ext/protojson');
 const textformat = require('protobufjs/ext/textformat');
-const { canContainItself, canContainLongKeys, createNodeHelpers } = require('../lib/message-type');
+const { canContainItself, createNodeHelpers } = require('../lib/message-type');
 
 // Map the node config to a protobuf.js toObject() options object. Absent keys
 // fall back to the historical defaults (string enums/longs/bytes, no defaults),
@@ -71,36 +71,24 @@ function convertBytesToBase64Url (messageType, object) {
     return object;
 }
 
-// protobuf.js keeps a 64-bit map key as 8 raw characters, and toText() of 8.8.1 prints those. Change
-// each key to its number. The message is new from decode(), so that this can change it in place.
-// Remove this function when the conformance cases for 64-bit map keys pass without it.
-function useDecimalKeys (messageType, message) {
-    for (const field of messageType.fieldsArray) {
-        const value = message[field.name];
-        if (!Object.hasOwn(message, field.name) || !value) {
-            continue;
-        }
-        if (field.map && protobufjs.types.long[field.keyType] !== undefined) {
-            const isUnsigned = field.keyType === 'uint64' || field.keyType === 'fixed64';
-            message[field.name] = Object.fromEntries(Object.entries(value)
-                .map(([key, item]) => [String(protobufjs.util.longFromKey(key, isUnsigned)), item]));
-        }
-        if (field.resolvedType instanceof protobufjs.Type && canContainLongKeys(field.resolvedType)) {
-            const items = field.map ? Object.values(message[field.name]) : [].concat(value);
-            items.forEach((item) => useDecimalKeys(field.resolvedType, item));
-        }
+// protobuf.js stores a 64-bit map key as 8 raw characters. If these are 8 digits, it later takes them
+// for the number itself, so that two keys can become one. Store the number, only while this node decodes.
+function withDecimalKeys (convert) {
+    const { util } = protobufjs;
+    const { longToHash } = util;
+    util.longToHash = String;
+    try {
+        return convert();
     }
-    return message;
-}
-
-function toText (messageType, message) {
-    return textformat.toText(messageType, canContainLongKeys(messageType) ? useDecimalKeys(messageType, message) : message);
+    finally {
+        util.longToHash = longToHash;
+    }
 }
 
 function decodeToObject (messageType, message, node) {
     if (node.outputFormat !== 'object') {
         try {
-            return node.outputFormat === 'protojson' ? protojson.toJson(messageType, message) : toText(messageType, message);
+            return node.outputFormat === 'protojson' ? protojson.toJson(messageType, message) : textformat.toText(messageType, message);
         }
         catch (error) {
             // For example, an Any message whose type is not in the schema.
@@ -159,7 +147,7 @@ module.exports = function (RED) {
             try {
                 for (const bytes of node.delimited ? readFrames(msg.payload) : [msg.payload]) {
                     try {
-                        decoded.push(decodeToObject(messageType, messageType.decode(bytes), node));
+                        decoded.push(withDecimalKeys(() => decodeToObject(messageType, messageType.decode(bytes), node)));
                     }
                     catch (exception) {
                         if (!(exception instanceof protobufjs.util.ProtocolError) || !forwardsIncomplete(exception, messageType)) {
@@ -168,7 +156,7 @@ module.exports = function (RED) {
                         node.warn('Received message contains empty fields. Incomplete message will be forwarded.');
                         setStatus({fill: 'yellow', shape: 'dot', text: 'Message incomplete'});
                         incomplete = true;
-                        decoded.push(decodeToObject(messageType, exception.instance, node));
+                        decoded.push(withDecimalKeys(() => decodeToObject(messageType, exception.instance, node)));
                     }
                 }
             }

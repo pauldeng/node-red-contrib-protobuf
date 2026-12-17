@@ -28,7 +28,13 @@ function addImportFolders (root, paths) {
         if (!origin || fs.existsSync(first)) {
             return first;
         }
-        return folders.map((folder) => path.join(folder, target)).find((file) => fs.existsSync(file)) || first;
+        const candidates = folders.map((folder) => path.join(folder, target));
+        const found = candidates.find((file) => fs.existsSync(file));
+        if (!found) {
+            // Watch each place where the import can appear.
+            root.files.push(...candidates.filter((file) => file !== first && fs.existsSync(path.dirname(file))));
+        }
+        return found || first;
     };
 }
 

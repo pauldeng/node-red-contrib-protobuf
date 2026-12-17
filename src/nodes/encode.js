@@ -1,7 +1,7 @@
 const protobufjs = require('protobufjs');
 const protojson = require('protobufjs/ext/protojson');
 const textformat = require('protobufjs/ext/textformat');
-const { canContainBytes, canContainRequired, createNodeHelpers } = require('../lib/message-type');
+const { canContainAny, canContainBytes, canContainRequired, createNodeHelpers } = require('../lib/message-type');
 
 // Strict encode accepts a bytes string without padding, in both alphabets, with ASCII whitespace
 // (protobuf.js ignores all of these). Anything else is not base64 and would encode as wrong bytes.
@@ -34,6 +34,30 @@ function withStrictBase64 (convert) {
 const STRING_VALUE_TYPES = new Set([
     'BytesValue', 'DoubleValue', 'Duration', 'FieldMask', 'FloatValue', 'Int64Value', 'StringValue', 'Timestamp', 'UInt64Value', 'Value'
 ].map((name) => `.google.protobuf.${name}`));
+
+// Whether a ProtoJSON value has an Any with content but without the name of its type. protobuf.js gives
+// an empty Any for a missing "@type", and an internal error for an empty name.
+function hasUntypedAny (type, value) {
+    if (!value || typeof value !== 'object') {
+        return false;
+    }
+    if (type.fullName === '.google.protobuf.Any') {
+        const name = String(value['@type'] ?? '').split('/').pop();
+        if (!name) {
+            return Object.keys(value).length > 0;
+        }
+        const inner = type.root.lookupType(name);
+        return hasUntypedAny(inner, inner === type ? value.value : value);
+    }
+    return canContainAny(type) && Object.entries(value).some(([key, item]) => {
+        const field = type.fieldsArray.find(({ name, jsonName, protoName }) => [name, jsonName, protoName].includes(key));
+        if (!item || !(field?.resolvedType instanceof protobufjs.Type)) {
+            return false;
+        }
+        const items = field.map || field.repeated ? Object.values(item) : [item];
+        return items.some((one) => hasUntypedAny(field.resolvedType, one));
+    });
+}
 
 // The path of the first bytes string in the payload that is not base64, or undefined.
 function findInvalidBytes (type, object) {
@@ -109,6 +133,12 @@ module.exports = function (RED) {
             }
             if (node.inputConversion === 'protojson') {
                 const isText = typeof payload === 'string' && !STRING_VALUE_TYPES.has(messageType.fullName);
+                if (messageType.fullName === '.google.protobuf.Any' || canContainAny(messageType)) {
+                    messageType.root.resolveAll();
+                    if (hasUntypedAny(messageType, isText ? JSON.parse(payload) : payload)) {
+                        throw new Error('google.protobuf.Any: "@type" with a message type name expected');
+                    }
+                }
                 return isText ? protojson.fromJsonString(messageType, payload) : protojson.fromJson(messageType, payload);
             }
             return messageType.fromObject(payload);
@@ -140,9 +170,7 @@ module.exports = function (RED) {
                 return { message: messageType.create(payload) };
             }
             catch (error) {
-                // protobuf.js gives an internal error for an Any whose "@type" is empty or ends with a slash.
-                const isEmptyAny = node.inputConversion === 'protojson' && /^Cannot read properties of undefined/.test(error.message);
-                return { error: new Error(`${messageText} ${isEmptyAny ? 'Check each Any: its "@type" must end with a message type name.' : error.message}`) };
+                return { error: new Error(`${messageText} ${error.message}`) };
             }
         }
 

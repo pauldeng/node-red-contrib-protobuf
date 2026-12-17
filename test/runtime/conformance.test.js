@@ -42,6 +42,7 @@ const NEGATIVE_ZERO = [
 const GROUP_NAMES = [
   "TestAllTypesProto2 GroupFieldMultiWord",
   "TestAllTypesProto2 GroupFieldLowercasedMultiWord",
+  "TestAllTypesProto2 GroupFieldExtension",
 ];
 // - It changes a field name to camel case and back, so a name that is not in snake case changes.
 const FIELD_NAMES = ["TestAllTypesProto3", "TestAllTypesProto2"].flatMap((type) =>

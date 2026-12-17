@@ -35,7 +35,7 @@ const examples = {
   "01 encode basics.json": { path: "inject>encode>debug", proto: "test_messages_proto3.proto", type: P3, send: sample("HelloWorld", P3).json, expect: () => [sample("HelloWorld", P3).hex] },
   // Sample HelloWorld: https://github.com/protocolbuffers/protobuf/blob/v37.0/conformance/binary_json_conformance_suite.cc#L2481
   "02 decode basics.json": { path: "inject>function>decode>debug", proto: "test_messages_proto3.proto", type: P3, code: sample("HelloWorld", P3).hex, expect: () => [sample("HelloWorld", P3).json] },
-  // Sample GroupFieldNoColon: https://github.com/protocolbuffers/protobuf/blob/v37.0/conformance/text_format_conformance_suite.cc#L273
+  // Sample GroupFieldNoColon: https://github.com/protocolbuffers/protobuf/blob/v37.0/conformance/text_format_conformance_suite.cc#L309
   "03 proto2 round trip.json": roundTrip("test_messages_proto2.proto", P2, "GroupFieldNoColon"),
   // Sample MessageRepeatedField: https://github.com/protocolbuffers/protobuf/blob/v37.0/conformance/binary_json_conformance_suite.cc#L3458
   "04 proto3 round trip.json": roundTrip("test_messages_proto3.proto", P3, "MessageRepeatedField"),

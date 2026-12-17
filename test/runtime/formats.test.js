@@ -122,6 +122,14 @@ bad("pj-unknown-field", "protojson", json({ n: "x", zz: 1 }), '.M: unknown field
 bad("pj-base64", "protojson", json({ n: "x", b: "!!!" }), "invalid encoding");
 bad("pj-required", "protojson", json({ big: "1" }), "n: string expected");
 bad("pj-required-nested", "protojson", json({ n: "x", child: {} }), "child.n: string expected");
+// Google's library refuses these too. protobuf.js dropped the content of the Any.
+const NO_TYPE = 'google.protobuf.Any: "@type" with a message type name expected';
+bad("pj-any-no-type", "protojson", json({ n: "x", a: { n: "y" } }), NO_TYPE);
+bad("pj-any-no-type-text", "protojson", str('{"n":"x","a":{"n":"y"}}'), NO_TYPE);
+bad("pj-any-no-type-nested", "protojson", json({ n: "x", child: { n: "z", a: { n: "y" } } }), NO_TYPE);
+bad("pj-any-no-type-in-any", "protojson", json({ n: "x", a: { "@type": "type.googleapis.com/M", n: "y", a: { n: "y" } } }), NO_TYPE);
+bad("pj-any-no-type-in-any-value", "protojson", json({ n: "x", a: { "@type": "type.googleapis.com/google.protobuf.Any", value: { n: "y" } } }), NO_TYPE);
+add({ id: "pj-any-empty", node: "encode", config: { inputConversion: "protojson" }, payload: json({ n: "x", a: {} }), out: [hex(encoded({ n: "x", a: {} }))], status: OK });
 bad("pj-bad-json", "protojson", str("{bad"), "Expected property name or '}' in JSON at position 1 (line 1 column 2)");
 bad("pj-number", "protojson", { vt: "num", v: "5" }, ".M: expected object: 5");
 bad("pj-array", "protojson", json([1]), ".M: expected object: [1]");
@@ -178,6 +186,15 @@ const ROUND_TRIP = { outputFormat: "protojson", inputConversion: "protojson" };
 for (const [name, bytes] of Object.entries(GOOGLE_BYTES)) {
   add({ id: `google-${name}`, node: "decode>encode", ...google(name), config: ROUND_TRIP, payload: bin(bytes), out: [bytes], status: OK });
 }
+// The 8 bytes of the key 4050765991979987505 are the text "12345678". Both keys must stay.
+// protoc 37.0 made the bytes for the field map_fixed64_fixed64 of the official proto3 schema.
+const TWINS = { pf: "official", type: "protobuf_test_messages.proto3.TestAllTypesProto3" };
+const TWINS_HEX = "fa0312094e61bc0000000000110200000000000000fa0312093132333435363738110100000000000000";
+const TWINS_JSON = { mapFixed64Fixed64: { 12345678: "2", "4050765991979987505": "1" } };
+for (const outputFormat of ["object", "protojson"]) {
+  add({ id: `two-keys-with-the-same-characters-${outputFormat}`, node: "decode", ...TWINS, config: { outputFormat }, payload: bin(TWINS_HEX), out: [JSON.stringify(TWINS_JSON)], status: OK });
+}
+add({ id: "two-keys-with-the-same-characters-textformat", node: "decode", ...TWINS, config: { outputFormat: "textformat" }, payload: bin(TWINS_HEX), out: ["map_fixed64_fixed64 {\n  key: 12345678\n  value: 2\n}\nmap_fixed64_fixed64 {\n  key: 4050765991979987505\n  value: 1\n}"], status: OK });
 // protobuf.js keeps a 64-bit map key as raw characters. The text must have the number, at each level. The
 // suite of protobuf has such keys only at the top level (sample Int64MapField), so protoc 37.0 made these
 // bytes and this text, with the official schema:

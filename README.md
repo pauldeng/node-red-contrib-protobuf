@@ -74,7 +74,7 @@ The help tab of each node in the editor describes every option. This table shows
 | Handle an invalid payload in a Catch node | encode | **Invalid payload**: **Raise error**. |
 | Get 64-bit numbers as Number or BigInt | decode | **Output format**: **JavaScript object**. **Object options**: **Longs**. |
 | Get default values and empty lists in the output | decode | **Output format**: **JavaScript object**. **Object options**: **Defaults**, **Empty arrays**, **Empty objects**. |
-| Keep `optional_string` instead of `optionalString` | protobuf-file | Select **Keep case**. |
+| Keep `optional_string` instead of `optionalString` | protobuf-file | Select **Keep case**. In decode, set **Output format** to **JavaScript object**. ProtoJSON output always has `optionalString`. |
 | Load a changed schema file without a deploy | protobuf-file | Select **Watch file**. This is the default. |
 
 ## Schema sources

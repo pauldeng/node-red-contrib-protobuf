@@ -21,6 +21,6 @@ The schemas of the samples are in `examples/protos/`, because the example flows 
 
 The suite builds `invalidBytes` with small C++ functions, such as `tag()` and `len()`. The same calls made the `hex` here. All other samples are plain text in the suite.
 
-These parts of the suite are not here: samples that C++ code checks or calculates in another way, extensions, and the performance tests.
+These parts of the suite are not here: samples that C++ code checks or calculates in another way, and the performance tests.
 
 `test/runtime/conformance.test.js` sends all samples through real nodes. It also lists the few samples for which protobuf.js gives something else.

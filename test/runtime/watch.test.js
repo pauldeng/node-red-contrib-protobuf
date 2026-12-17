@@ -128,6 +128,19 @@ describe("schema file watching", () => {
     assert.deepEqual(await decode("r1"), { name: "x", age: 5 });
   });
 
+  test("an import that appears in the folder of the first file repairs the schema", async () => {
+    await fs.mkdir(path.join(dir, "late", "sub"), { recursive: true });
+    await write("late/sub/a1.proto", 'syntax = "proto3";\nimport "late.proto";\nmessage A { Late late = 1; }\n');
+    await write("late/r3.proto", 'syntax = "proto3";\nimport "sub/a1.proto";\nmessage Msg { string name = 1; int32 age = 2; A a = 3; }\n');
+    const m = nr.mark();
+    await nr.deploy(flow(path.join(dir, "late", "r3.proto"), true, "r3"));
+    await nr.waitFor("log", (l) => NOT_LOADED.test(l), { after: m });
+    const m2 = nr.mark();
+    await write("late/late.proto", 'syntax = "proto3";\nmessage Late { int32 v = 1; }\n');
+    await reloaded(m2);
+    assert.deepEqual(await decode("r3"), { name: "x", age: 5 });
+  });
+
   test("an import that is deleted after a good load: one error per event, last good schema kept, removing the import line repairs", async () => {
     await write("gone2.proto", 'syntax = "proto3";\nmessage Gone { int32 v = 1; }\n');
     await write("r2.proto", 'syntax = "proto3";\nimport "gone2.proto";\nmessage Msg { string name = 1; Gone g = 3; }\n');

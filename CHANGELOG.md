@@ -34,12 +34,13 @@ For flows that match one of these cases. Each case gave wrong data or a differen
 - Binary descriptor files. **Proto path** accepts one `.binpb`, `.desc`, or `.protoset` file. **Validate**, **Watch file**, and **Keep case** work as for a `.proto` file.
 - Protobuf Edition 2026. The examples `09 edition 2026 round trip` and `10 protojson and text format` show the new features.
 - **Type** suggests the message types of the selected schema in encode and decode. Free text still works.
-- Tests with 883 official samples of the protobuf conformance suite. The nodes must refuse the 574 samples that are invalid.
+- Tests with 894 official samples of the protobuf conformance suite. The nodes must refuse the 575 samples that are invalid.
 - Help text for each option, with an example and a link.
 - The `npm run profile` and `npm run check:docs` commands for contributors.
 
 ### Fixed
 
+- Decode lost an entry of a map with 64-bit keys if the 8 bytes of one key were the digits of another key, for example `4050765991979987505` and `12345678`.
 - An import of `google/protobuf/descriptor.proto`, `json_enumvalue_options.proto`, `type.proto`, `api.proto`, or `source_context.proto` failed, although protobuf.js has these files. A schema with custom options needs the first one.
 - An import failed if its path started in the folder of the main schema and the file that imports it was in a different folder. The node now finds it, as `protoc --proto_path` does.
 - Delimited decode lost all frames after a frame with a missing nested field, and reported **Processed**. A new install of 2.0.2 gets protobuf.js 8.8.1, so it had this fault. Each frame is now decoded from its own bytes.
