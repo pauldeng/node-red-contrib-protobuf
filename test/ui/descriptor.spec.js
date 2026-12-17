@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./coverage.js');
 const path = require('node:path');
 const { startNodeRed } = require('../helpers/node-red.js');
 const { GOLDEN } = require('../helpers/edition2026-golden.js');
@@ -24,11 +24,11 @@ test('a descriptor path validates, deploys, encodes, and decodes', async ({ page
 
         await page.evaluate(() => globalThis.RED.editor.edit(globalThis.RED.nodes.node('enc')));
         await page.locator('#node-input-btn-protofile-edit').click();
-        await expect(page.locator('#node-config-input-protopath')).toHaveAttribute('placeholder', /schema\.binpb/);
-        await expect(page.locator('#node-config-protopath-tip')).toContainText('.binpb, .desc, or .protoset');
+        await expect(page.locator('.protobuf-hint')).toContainText('.binpb, .desc, or .protoset');
         await page.locator('#node-config-input-protopath').fill(DESCRIPTOR);
         await page.locator('#node-config-protobuf-validate').click();
-        await expect(page.locator('#node-config-protobuf-validate-result')).toContainText(`Loaded 2 type(s): ${ED_TYPE}`);
+        await expect(page.locator('#node-config-protobuf-validate-result')).toContainText('2 message types');
+        await expect(page.locator('#node-config-protobuf-validate-result')).toContainText(ED_TYPE);
         await page.locator('#node-config-dialog-ok').click();
         await expect(page.locator('#node-config-dialog-ok')).toBeHidden();
         await page.locator('#node-dialog-ok').click();

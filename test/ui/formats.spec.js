@@ -1,9 +1,9 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./coverage.js');
 const path = require('node:path');
 const { startNodeRed } = require('../helpers/node-red.js');
 
 const protopath = path.join(__dirname, '..', 'assets', 'test.proto');
-const OBJECT_OPTIONS = '#node-input-objectOptions';
+const OBJECT_OPTIONS = '#node-input-details';
 
 // Two chains of inject, encode, decode and debug. Chain a gets ProtoJSON in both dialogs, and chain b
 // gets Text Format. Chain a starts with options for the object format, which must survive.
@@ -25,9 +25,7 @@ function flow () {
 async function setFormats (page, key, encodeValue, decodeValue) {
     await page.evaluate((id) => globalThis.RED.editor.edit(globalThis.RED.nodes.node(id)), `${key}-encode`);
     await expect(page.locator('#dialog-form')).toBeVisible();
-    await expect(page.locator('#node-input-inputBytesType')).toBeVisible();
     await page.selectOption('#node-input-inputConversion', encodeValue);
-    await expect(page.locator('#node-input-inputBytesType')).toBeHidden();
     await page.locator('#node-dialog-ok').click();
     await expect(page.locator('#dialog-form')).toBeHidden();
 
@@ -44,8 +42,6 @@ async function setFormats (page, key, encodeValue, decodeValue) {
 async function expectDialogs (page, key, encodeValue, decodeValue, options) {
     await page.evaluate((id) => globalThis.RED.editor.edit(globalThis.RED.nodes.node(id)), `${key}-encode`);
     await expect(page.locator('#node-input-inputConversion')).toHaveValue(encodeValue);
-    await expect(page.locator('#node-input-inputBytesType')).toBeHidden();
-    await expect(page.locator('#node-input-inputBytesType')).toHaveValue('Base64Url');
     await page.locator('#node-dialog-cancel').click();
     await expect(page.locator('#dialog-form')).toBeHidden();
 
@@ -74,12 +70,12 @@ test('the dialogs save ProtoJSON and Text Format, and the flow runs with them', 
         await expect(page.locator('#red-ui-notifications .red-ui-notification', { hasText: /Successfully deployed/ })).toBeVisible();
 
         const saved = await page.evaluate(() => ['a', 'b'].map((key) => ['encode', 'decode'].map((type) => {
-            const { inputConversion, outputFormat, longsType, decodeDefaults } = globalThis.RED.nodes.node(`${key}-${type}`);
-            return { inputConversion, outputFormat, longsType, decodeDefaults };
+            const { inputConversion, inputBytesType, outputFormat, longsType, decodeDefaults } = globalThis.RED.nodes.node(`${key}-${type}`);
+            return { inputConversion, inputBytesType, outputFormat, longsType, decodeDefaults };
         })));
         expect(saved).toEqual([
-            [{ inputConversion: 'protojson' }, { outputFormat: 'protojson', longsType: 'Number', decodeDefaults: true }],
-            [{ inputConversion: 'textformat' }, { outputFormat: 'textformat', longsType: 'String', decodeDefaults: false }],
+            [{ inputConversion: 'protojson', inputBytesType: 'Base64Url' }, { outputFormat: 'protojson', longsType: 'Number', decodeDefaults: true }],
+            [{ inputConversion: 'textformat', inputBytesType: 'Base64Url' }, { outputFormat: 'textformat', longsType: 'String', decodeDefaults: false }],
         ]);
 
         await expectDialogs(page, 'a', 'protojson', 'protojson', { longsType: 'Number', decodeDefaults: true });

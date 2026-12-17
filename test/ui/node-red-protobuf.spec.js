@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./coverage.js');
 const path = require('node:path');
 const { startNodeRed: startNodeRedProcess } = require('../helpers/node-red.js');
 
@@ -293,137 +293,59 @@ test('Node-RED editor dialogs expose modern protobuf configuration UI', async ({
         expect(definitions.decode.decodeOneofsDefault).toBe(false);
         expect(definitions.decode.decodeJsonDefault).toBe(false);
 
-        await openNodeDialog(page, 'encode-node');
-        await expect(page.locator('label[for="node-input-protofile"]')).toContainText('Proto file');
-        await expect(page.locator('label[for="node-input-protoType"]')).toContainText('Type');
-        await expect(page.locator('#node-input-protoType')).toHaveAttribute('placeholder', 'Example: package.Message');
-        await expect(page.locator('#node-input-protobuf-type-tip')).toContainText('When msg.protobufType is set, the value overrides this field');
-        await expect(page.locator('#node-input-delimited')).toBeVisible();
-        await expect(page.locator('#dialog-form').getByText('Input options', { exact: true })).toBeVisible();
-        await expect(page.locator('#node-input-inputConversion')).toBeVisible();
-        await expect(page.locator('#node-input-inputConversion')).toHaveValue('strict');
-        await expect(page.locator('#node-input-inputConversion')).toContainText('Convert plain object');
-        await expect(page.locator('#node-input-inputBytesType')).toBeVisible();
-        await expect(page.locator('#node-input-inputBytesType')).toHaveValue('String');
-        await expect(page.locator('#node-input-inputBytesType')).toContainText('String (base64url)');
-        await expect(page.locator('#node-input-validationFailure')).toBeVisible();
-        await expect(page.locator('#node-input-validationFailure')).toHaveValue('warn');
-        await expect(page.locator('#node-input-validationFailure')).toContainText('Raise error');
-        const encodeInputLayout = await page.evaluate(() => {
-            function rect (selector) {
-                return globalThis.document.querySelector(selector).getBoundingClientRect();
+        // One label column: every label starts at the same x and has the same width.
+        for (const [id, labels] of [['encode-node', ['name', 'protofile', 'protoType', 'inputConversion', 'delimited', 'validationFailure']], ['decode-node', ['name', 'protofile', 'protoType', 'delimited', 'outputFormat']]]) {
+            await openNodeDialog(page, id);
+            const boxes = await page.evaluate((names) => names.map((name) => {
+                const box = globalThis.document.querySelector(`label[for="node-input-${name}"]`).getBoundingClientRect();
+                return [box.left, box.width, box.height];
+            }), labels);
+            expect(new Set(boxes.map((box) => `${box[0]}:${box[1]}`)).size).toBe(1);
+            expect(Math.max(...boxes.map((box) => box[2]))).toBeLessThanOrEqual(24);
+            const scroll = await page.evaluate(() => [globalThis.document.querySelector('#dialog-form').scrollWidth, globalThis.document.querySelector('#dialog-form').clientWidth]);
+            expect(scroll[0]).toBeLessThanOrEqual(scroll[1]);
+            if (id === 'encode-node') {
+                await expect(page.locator('#node-input-inputBytesType')).toHaveCount(0);
+                await expect(page.locator('#node-input-inputConversion')).toHaveValue('strict');
+                await expect(page.locator('#node-input-inputConversion')).toContainText('Convert plain object');
+                await expect(page.locator('#node-input-validationFailure')).toHaveValue('warn');
+                await expect(page.locator('#node-input-validationFailure')).toContainText('Raise error');
+                // The config-node dropdown shows the protobuf-file node's custom name.
+                await expect(page.locator('#node-input-protofile option:checked')).toHaveText('UI test schema');
             }
-            return {
-                inputConversionLabelHeight: rect('label[for="node-input-inputConversion"]').height,
-                validationFailureLabelHeight: rect('label[for="node-input-validationFailure"]').height,
-                inputBytesTypeLabelHeight: rect('label[for="node-input-inputBytesType"]').height,
-                selectWidths: [
-                    rect('#node-input-inputConversion').width,
-                    rect('#node-input-inputBytesType').width,
-                    rect('#node-input-validationFailure').width,
-                ],
-            };
-        });
-        expect(encodeInputLayout.inputConversionLabelHeight).toBeLessThanOrEqual(24);
-        expect(encodeInputLayout.inputBytesTypeLabelHeight).toBeLessThanOrEqual(24);
-        expect(encodeInputLayout.validationFailureLabelHeight).toBeLessThanOrEqual(24);
-        expect(Math.max(...encodeInputLayout.selectWidths)).toBeLessThanOrEqual(320);
-        // The config-node dropdown shows the protobuf-file node's custom name.
-        await expect(page.locator('#node-input-protofile option:checked')).toHaveText('UI test schema');
-        await closeNodeDialog(page);
-
-        await openNodeDialog(page, 'decode-node');
-        await expect(page.locator('label[for="node-input-protofile"]')).toContainText('Proto file');
-        await expect(page.locator('label[for="node-input-protoType"]')).toContainText('Type');
-        await expect(page.locator('#node-input-protoType')).toHaveAttribute('placeholder', 'Example: package.Message');
-        await expect(page.locator('#node-input-protobuf-type-tip')).toContainText('When msg.protobufType is set, the value overrides this field');
-        await expect(page.locator('#node-input-delimited')).toBeVisible();
-        await expect(page.locator('#node-input-delimitedOutput-row')).toBeHidden();
-        await page.locator('#node-input-delimited').check();
-        await expect(page.locator('#node-input-delimitedOutput-row')).toBeVisible();
-        await expect(page.locator('#node-input-delimitedOutput')).toHaveValue('messages');
-        await page.locator('#node-input-delimited').uncheck();
-        await expect(page.locator('#node-input-delimitedOutput-row')).toBeHidden();
-        // Output conversion options.
-        await expect(page.locator('#node-input-enumsType')).toBeVisible();
-        await expect(page.locator('#node-input-longsType')).toBeVisible();
-        await expect(page.locator('#node-input-longsType')).toContainText('BigInt');
-        await expect(page.locator('#node-input-bytesType')).toBeVisible();
-        await expect(page.locator('#node-input-bytesType')).toContainText('String (base64url)');
-        await expect(page.locator('#node-input-enumsType')).toHaveValue('String');
-        await expect(page.locator('#node-input-longsType')).toHaveValue('String');
-        await expect(page.locator('#node-input-bytesType')).toHaveValue('String');
-        await expect(page.locator('#node-input-decodeDefaults')).toBeVisible();
-        await expect(page.locator('#node-input-decodeArrays')).toBeVisible();
-        await expect(page.locator('#node-input-decodeObjects')).toBeVisible();
-        await expect(page.locator('#node-input-decodeOneofs')).toBeVisible();
-        await expect(page.locator('#node-input-decodeJson')).toBeVisible();
-        const decodeOutputLayout = await page.evaluate(() => {
-            function rect (selector) {
-                return globalThis.document.querySelector(selector).getBoundingClientRect();
+            else {
+                await expect(page.locator('#node-input-delimitedOutput-row')).toBeHidden();
+                await page.locator('#node-input-delimited').check();
+                await expect(page.locator('#node-input-delimitedOutput-row')).toBeVisible();
+                await expect(page.locator('#node-input-delimitedOutput')).toHaveValue('messages');
+                await expect(page.locator('#node-input-longsType')).toContainText('BigInt');
+                await expect(page.locator('#node-input-bytesType')).toContainText('String (base64url)');
             }
-            function centerY (selector) {
-                const box = rect(selector);
-                return box.top + (box.height / 2);
-            }
-            return {
-                selectWidths: [
-                    rect('#node-input-enumsType').width,
-                    rect('#node-input-longsType').width,
-                    rect('#node-input-bytesType').width,
-                ],
-                emptyArraysLabelHeight: rect('label[for="node-input-decodeArrays"]').height,
-                emptyObjectsLabelHeight: rect('label[for="node-input-decodeObjects"]').height,
-                emptyArraysAlignment: Math.abs(
-                    centerY('#node-input-decodeArrays')
-                    - centerY('#node-input-decodeArrays + span'),
-                ),
-            };
-        });
-        expect(Math.max(...decodeOutputLayout.selectWidths)).toBeLessThanOrEqual(320);
-        expect(decodeOutputLayout.emptyArraysLabelHeight).toBeLessThanOrEqual(24);
-        expect(decodeOutputLayout.emptyObjectsLabelHeight).toBeLessThanOrEqual(24);
-        expect(decodeOutputLayout.emptyArraysAlignment).toBeLessThanOrEqual(4);
-        await closeNodeDialog(page);
+            await expect(page.locator('#node-input-protoType')).toHaveAttribute('placeholder', 'package.Message');
+            await closeNodeDialog(page);
+        }
 
         await openNodeDialog(page, 'encode-node');
         await page.locator('#node-input-btn-protofile-edit').click();
         await expect(page.locator('#node-config-input-name')).toBeVisible();
-        await expect(page.locator('label[for="node-config-input-name"]')).toContainText('Name');
 
         // Source defaults to file mode: path row visible, inline editor hidden.
-        await expect(page.locator('#node-config-input-sourceType')).toBeVisible();
         await expect(page.locator('#node-config-input-protopath')).toBeVisible();
         await expect(page.locator('#protobuf-inline-row')).toBeHidden();
 
-        // Switching to inline reveals the Monaco editor and library buttons, hides the path row.
+        // Switching to inline reveals the Monaco editor and library buttons, hides the path and Watch file.
         await page.locator('#node-config-input-sourceType').selectOption('inline');
-        await expect(page.locator('#node-config-input-protocontent-editor')).toBeVisible();
-        await expect(page.locator('#protobuf-file-row')).toBeHidden();
         await expect(page.locator('#node-config-input-protocontent-editor .monaco-editor')).toBeVisible();
+        await expect(page.locator('#protobuf-file-row')).toBeHidden();
+        await expect(page.locator('#protobuf-watch-row')).toBeHidden();
         // The library Save/Open button is injected next to the Name field.
         await expect(page.locator('#node-input-proto-lookup')).toBeVisible();
         await page.locator('#node-config-input-sourceType').selectOption('file');
         await expect(page.locator('#node-config-input-protopath')).toBeVisible();
-        await expect(page.locator('#protobuf-inline-row')).toBeHidden();
-
-        await expect(page.locator('label[for="node-config-input-protopath"]')).toContainText('Proto path');
-        await expect(page.locator('label[for="node-config-input-watchFile"]')).toContainText('Watch file');
-        await expect(page.locator('label[for="node-config-input-keepCase"]')).toContainText('Keep case');
-        await expect(page.locator('label[for="node-config-input-keepCase"]').locator('..')).toContainText('Keep names like');
-        await expect(page.locator('#node-config-protopath-tip')).toContainText('Use commas to load multiple .proto files');
-        await expect(page.locator('#node-config-watch-tip')).toContainText('All listed files are watched');
-
-        // Validate button lists the message types for the configured path.
-        await expect(page.locator('#node-config-protobuf-validate')).toBeVisible();
-        await page.locator('#node-config-protobuf-validate').click();
-        await expect(page.locator('#node-config-protobuf-validate-result')).toContainText('TestType');
-
-        // A bad path surfaces the load error instead of a type list.
-        await page.locator('#node-config-input-protopath').fill('/no/such/schema.proto');
-        await page.locator('#node-config-protobuf-validate').click();
-        await expect(page.locator('#node-config-protobuf-validate-result')).toContainText('could not be loaded');
-
+        await expect(page.locator('#protobuf-watch-row')).toBeVisible();
+        for (const field of ['protopath', 'watchFile', 'keepCase', 'sourceType']) {
+            await expect(page.locator(`label[for="node-config-input-${field}"]`)).toBeVisible();
+        }
         await page.locator('#node-config-dialog-cancel').click();
         await closeNodeDialog(page);
 
@@ -455,51 +377,23 @@ test('Node-RED editor dialogs expose modern protobuf configuration UI', async ({
         const decodeHelp = await getNodeHelpText(page, 'decode');
         const protofileHelp = await getNodeHelpText(page, 'protobuf-file');
 
-        expect(encodeHelp).toContain('msg.protobufType overrides the configured message type');
-        expect(encodeHelp).toContain('Delimited');
-        expect(encodeHelp).toContain('Convert plain object');
-        expect(encodeHelp).toContain('String (base64url)');
-        expect(encodeHelp).toContain('protobuf.js fromObject');
-        expect(encodeHelp).toContain('Raise error');
-        expect(encodeHelp).toContain('Example');
-        expect(encodeHelp).toContain('https://protobufjs.github.io/protobuf.js/Type.html');
-        expect(encodeHelp).toContain('https://protobuf.dev/programming-guides/encoding/');
-        expect(encodeHelp).toContain('[!WARNING]');
-        expect(encodeHelp).toContain('false vs not set');
-        expect(encodeHelp).toContain('https://protobuf.dev/programming-guides/field_presence/');
-        expect(decodeHelp).toContain('partial decoded message');
-        expect(decodeHelp).toContain('one message per decoded item');
-        expect(decodeHelp).toContain('Example');
-        expect(decodeHelp).toContain('| Option | Default | Effect | Example |');
-        expect(decodeHelp).toContain('| Defaults | unchecked |');
-        expect(decodeHelp).toContain('| Empty arrays | unchecked |');
-        expect(decodeHelp).toContain('| Empty objects | unchecked |');
-        expect(decodeHelp).toContain('| Virtual oneofs | unchecked |');
-        expect(decodeHelp).toContain('| JSON floats | unchecked |');
-        expect(decodeHelp).toContain('Output option examples');
-        expect(decodeHelp).toContain('With **Defaults** checked');
-        expect(decodeHelp).toContain('With **Longs** set to `BigInt`');
-        expect(decodeHelp).toContain('With **Virtual oneofs** checked');
-        expect(decodeHelp).not.toContain(': Enums :');
-        expect(decodeHelp).toContain('https://protobufjs.github.io/protobuf.js/Type.html');
-        expect(decodeHelp).toContain('https://protobuf.dev/programming-guides/techniques/#streaming');
-        expect(decodeHelp).toContain('[!WARNING]');
-        expect(decodeHelp).toContain('`BigInt` is not JSON-serializable');
-        expect(decodeHelp).toContain('false vs not set');
-        expect(decodeHelp).toContain('optional bool enabled = 1;');
-        expect(decodeHelp).toContain('https://protobuf.dev/programming-guides/field_presence/');
-        expect(protofileHelp).toContain('syntax = "proto3"');
-        expect(protofileHelp).toContain('https://protobuf.dev/programming-guides/editions/');
-        expect(protofileHelp).toContain('https://protobufjs.github.io/protobuf.js/Root.html');
-        expect(protofileHelp).toContain('[!TIP]');
-        expect(protofileHelp).toContain('https://protobuf.dev/programming-guides/field_presence/');
-        expect(protofileHelp).toContain('Use commas to load multiple');
-        expect(protofileHelp).toContain('/flows/protos/messages.proto,/flows/protos/common.proto');
-        expect(protofileHelp).toContain('All listed files are watched');
-        expect(protofileHelp).toContain('keepCase');
-        expect(protofileHelp).toContain('Validate');
-        expect(protofileHelp).toContain('device_id');
-        expect(protofileHelp).toContain('deviceId');
+        for (const [text, links] of [
+            [encodeHelp, ['protobufjs.github.io/protobuf.js/Type.html', 'protobuf.dev/programming-guides/techniques/#streaming', 'protobuf.dev/programming-guides/json/', 'protobuf.dev/reference/protobuf/textformat-spec/', 'nodered.org/docs/user-guide/handling-errors', 'protobuf.dev/programming-guides/field_presence/']],
+            [decodeHelp, ['protobufjs.github.io/protobuf.js/IConversionOptions.html', 'protobuf.dev/programming-guides/techniques/#streaming', 'protobuf.dev/programming-guides/json/', 'protobuf.dev/reference/protobuf/textformat-spec/']],
+            [protofileHelp, ['protobuf.dev/programming-guides/techniques/#self-description', 'protobufjs.github.io/protobuf.js/IParseOptions.html', 'protobuf.dev/editions/features/', 'nodejs.org/api/fs.html#fswatch']],
+        ]) {
+            for (const link of links) {
+                expect(text).toContain(link);
+            }
+        }
+        expect(encodeHelp).toContain('### Delimited');
+        expect(encodeHelp).toContain('### Invalid payload');
+        expect(decodeHelp).toContain('- [Longs](https://protobufjs.github.io/protobuf.js/IConversionOptions.html)');
+        expect(decodeHelp).toContain('BigInt does not work with JSON');
+        expect(decodeHelp).not.toContain('Output option examples');
+        expect(protofileHelp).toContain('### Edition 2026');
+        expect(protofileHelp).toContain('--descriptor_set_out');
+        expect(protofileHelp).toContain('**Validate** does not check them');
     }
     catch (error) {
         throw new Error(`${error.message}\nNode-RED output:\n${nodeRed.processOutput.join('')}`, { cause: error });

@@ -17,8 +17,8 @@
   "scripts": {
     "test": "node --test --test-concurrency=1 \"test/runtime/**/*.test.js\"",
     "coverage": "c8 npm test",
-    "test:ci": "npm run lint && npm run coverage && playwright test test/ui/edition2026-example.spec.js && npm run test:smoke",
-    "test:full": "npm run lint && npm run coverage && npm run test:ui && npm run test:smoke && npm run test:docker && npm run profile",
+    "test:ci": "npm run lint && npm run coverage && node scripts/check-editor-coverage.js --reset && playwright test test/ui/edition2026-example.spec.js && node scripts/check-editor-coverage.js && npm run test:smoke",
+    "test:full": "npm run lint && npm run coverage && node scripts/check-editor-coverage.js --reset && npm run test:ui && node scripts/check-editor-coverage.js 80 && npm run test:smoke && npm run test:docker && npm run profile",
     "test:ui": "playwright test",
     "test:smoke": "node scripts/smoke.js",
     "test:pack": "node scripts/check-pack.js",

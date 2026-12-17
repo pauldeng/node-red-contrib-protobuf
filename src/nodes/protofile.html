@@ -72,6 +72,7 @@
                 id: 'node-config-input-protocontent-editor',
                 mode: 'ace/mode/protobuf',
                 value: $("#node-config-input-protocontent").val(),
+                ariaLabel: "Definition",
                 minimap: { enabled: false },
                 scrollBeyondLastLine: false
             });
@@ -92,58 +93,94 @@
             function updateSourceVisibility() {
                 var inline = $("#node-config-input-sourceType").val() === "inline";
                 $("#protobuf-inline-row").toggle(inline);
-                $("#protobuf-file-row").toggle(!inline);
-                if (inline && that.editor && that.editor.getValue().trim() === "") {
-                    that.editor.setValue(PROTO_TEMPLATE, -1);
-                }
+                $("#protobuf-file-row, #protobuf-watch-row").toggle(!inline);
+                // Monaco gets its name from the ariaLabel option. The basic editor is a plain textarea.
+                $("#node-config-input-protocontent-editor textarea").not(".ime-text-area").attr("aria-label", "Definition");
                 that.resizeProtoEditor();
                 // Re-measure once Monaco has laid out the now-visible editor.
                 if (inline) {
                     setTimeout(that.resizeProtoEditor, 0);
                 }
             }
-            $("#node-config-input-sourceType").val(this.sourceType === "inline" ? "inline" : "file");
-            $("#node-config-input-sourceType").on("change", updateSourceVisibility);
-            updateSourceVisibility();
+            // A saved value that no option has shows the first option, which is the default.
+            var sourceType = $("#node-config-input-sourceType");
+            if (sourceType[0].selectedIndex === -1) {
+                sourceType[0].selectedIndex = 0;
+            }
+            // Node-RED triggers change on this list after this function, so the first call is not needed.
+            sourceType.on("change", function(event) {
+                updateSourceVisibility();
+                // The template is only for a user who switches to inline with an empty definition. A saved schema never changes.
+                if (event.originalEvent && sourceType.val() === "inline" && that.editor.getValue().trim() === "") {
+                    that.editor.setValue(PROTO_TEMPLATE, -1);
+                }
+            });
+            $("#protobuf-definition-label").on("click", function() {
+                that.editor.focus();
+            });
 
-            var resultRow = $("#node-config-protobuf-validate-result");
-            $("#node-config-protobuf-validate").on("click", function() {
-                var sourceType = $("#node-config-input-sourceType").val();
-                var payload = { sourceType: sourceType, keepCase: $("#node-config-input-keepCase").is(":checked") };
-                if (sourceType === "inline") {
-                    payload.protocontent = that.editor ? that.editor.getValue() : "";
-                    if (!payload.protocontent.trim()) {
-                        resultRow.show().css("color", "").text("Enter an inline definition first.");
+            // An edit of the schema clears the result. A reply that arrives after an edit is ignored.
+            var result = $("#node-config-protobuf-validate-result");
+            var run = 0;
+            var show = function(kind, text) {
+                result.removeClass("protobuf-ok protobuf-error").addClass(kind).text(text);
+                that.resizeProtoEditor();
+            };
+            var clearResult = function() {
+                run++;
+                show("", "");
+            };
+            $("#node-config-input-sourceType, #node-config-input-protopath, #node-config-input-keepCase").on("input change", clearResult);
+            // The model event covers a library Open. The input event covers typing in every kind of editor.
+            this.editor.getSession().on("change", clearResult);
+            $("#node-config-input-protocontent-editor").on("input", clearResult);
+            $("#node-config-protobuf-validate").on("click", async function() {
+                var call = ++run;
+                var inline = sourceType.val() === "inline";
+                var payload = {
+                    sourceType: inline ? "inline" : "file",
+                    keepCase: $("#node-config-input-keepCase").is(":checked"),
+                    protocontent: inline ? that.editor.getValue() : undefined,
+                    protopath: inline ? undefined : $("#node-config-input-protopath").val()
+                };
+                if (!(inline ? payload.protocontent : payload.protopath).trim()) {
+                    show("", inline ? "Enter an inline definition first." : "Enter a proto path first.");
+                    return;
+                }
+                show("", "Validating...");
+                try {
+                    // Relative URL, so that a custom httpAdminRoot works. jQuery adds the auth header of the editor.
+                    var reply = await $.ajax({
+                        method: "POST",
+                        url: "protobuf-file/types",
+                        contentType: "application/json",
+                        data: JSON.stringify(payload)
+                    });
+                    if (call !== run) {
                         return;
                     }
-                } else {
-                    payload.protopath = $("#node-config-input-protopath").val();
-                    if (!payload.protopath) {
-                        resultRow.show().css("color", "").text("Enter a proto path first.");
+                    if (!reply.ok) {
+                        show("protobuf-error", reply.error);
                         return;
+                    }
+                    show("protobuf-ok", "");
+                    if (reply.types.length === 0) {
+                        result.removeClass("protobuf-ok").text("No message type found.");
+                        return;
+                    }
+                    // Server text goes in as text, never as HTML.
+                    result.append($("<details>").append(
+                        $("<summary>").text(reply.types.length + (reply.types.length === 1 ? " message type" : " message types")),
+                        $("<div>").text(reply.types.join(", "))
+                    ));
+                }
+                catch (error) {
+                    if (call === run) {
+                        show("protobuf-error", error.status
+                            ? "Validation request failed (HTTP " + error.status + ")."
+                            : "The server did not answer.");
                     }
                 }
-                resultRow.show().css("color", "").text("Loading…");
-                // Relative URL so a custom httpAdminRoot still resolves; jQuery
-                // carries the editor's auth header automatically.
-                $.ajax({
-                    method: "POST",
-                    url: "protobuf-file/types",
-                    contentType: "application/json",
-                    data: JSON.stringify(payload)
-                }).done(function(response) {
-                    if (response.ok) {
-                        var summary = response.types.length
-                            ? "Loaded " + response.types.length + " type(s): " + response.types.join(", ")
-                            : "Loaded successfully, but no message types were found.";
-                        resultRow.show().css("color", "var(--red-ui-text-color-success, #3a3)").text(summary);
-                    } else {
-                        resultRow.show().css("color", "var(--red-ui-text-color-error, #a33)").text(response.error);
-                    }
-                }).fail(function(jqXHR) {
-                    resultRow.show().css("color", "var(--red-ui-text-color-error, #a33)")
-                        .text("Could not reach the validation endpoint (" + jqXHR.status + ").");
-                });
             });
         },
         oneditsave: function() {
@@ -167,93 +204,112 @@
     });
 </script>
 
+<style>
+    .protobuf-dialog .form-row > label { width: 120px; }
+    .protobuf-dialog .form-row > input[type=text],
+    .protobuf-dialog .form-row > select { width: calc(100% - 125px); }
+    .protobuf-dialog .form-row > input[type=checkbox] { width: auto; vertical-align: top; }
+    .protobuf-dialog .protobuf-note { margin-left: 4px; font-size: 12px; color: var(--red-ui-secondary-text-color); }
+    .protobuf-dialog .protobuf-hint { margin: -6px 0 12px 125px; font-size: 12px; color: var(--red-ui-secondary-text-color); }
+    .protobuf-dialog .protobuf-validate { display: flex; align-items: baseline; gap: 10px; padding-left: 125px; }
+    .protobuf-dialog .protobuf-ok { color: var(--red-ui-text-color-success); }
+    .protobuf-dialog .protobuf-error { color: var(--red-ui-text-color-error); }
+    .protobuf-dialog summary { cursor: pointer; }
+</style>
+
 <script type="text/html" data-template-name="protobuf-file">
-    <div class="form-row">
-        <label for="node-config-input-name"><i class="fa fa-tag"></i> Name</label>
-        <input type="text" id="node-config-input-name" placeholder="Optional display name">
-    </div>
-    <div class="form-row">
-        <label for="node-config-input-sourceType"><i class="fa fa-cog"></i> Source</label>
-        <select id="node-config-input-sourceType" style="width: auto;">
-            <option value="file">File path</option>
-            <option value="inline">Inline definition</option>
-        </select>
-    </div>
-    <div id="protobuf-file-row">
+    <div class="protobuf-dialog">
         <div class="form-row">
-            <label for="node-config-input-protopath"><i class="fa fa-file-code-o"></i> Proto path</label>
-            <input type="text" id="node-config-input-protopath" placeholder="/path/to/schema.proto or schema.binpb">
-        </div>
-        <div class="form-tips" id="node-config-protopath-tip">
-            Use commas to load multiple .proto files. Or give one descriptor file: .binpb, .desc, or .protoset.
+            <label for="node-config-input-name">Name</label>
+            <input type="text" id="node-config-input-name" placeholder="Optional">
         </div>
         <div class="form-row">
-            <label for="node-config-input-watchFile"><i class="fa fa-refresh"></i> Watch file</label>
-            <input type="checkbox" id="node-config-input-watchFile" style="display: inline-block; width: auto; vertical-align: top;">
-            <span>Reload when a listed proto file changes</span>
+            <label for="node-config-input-sourceType">Source</label>
+            <select id="node-config-input-sourceType">
+                <option value="file">File path</option>
+                <option value="inline">Inline definition</option>
+            </select>
         </div>
-        <div class="form-tips" id="node-config-watch-tip">
-            All listed files are watched. Rapid changes trigger a single reload.
+        <div id="protobuf-file-row">
+            <div class="form-row">
+                <label for="node-config-input-protopath">Proto path</label>
+                <input type="text" id="node-config-input-protopath" placeholder="/path/to/schema.proto">
+            </div>
+            <div class="protobuf-hint">Separate several files with commas. Or give one descriptor file: .binpb, .desc, or .protoset.</div>
         </div>
-    </div>
-    <div id="protobuf-inline-row">
-        <div class="form-row" style="margin-bottom: 0px;">
-            <label for="node-config-input-protocontent"><i class="fa fa-file-code-o"></i> Definition</label>
-            <input type="hidden" id="node-config-input-protocontent">
+        <div id="protobuf-inline-row">
+            <div class="form-row" style="margin-bottom: 0px;">
+                <label id="protobuf-definition-label">Definition</label>
+                <input type="hidden" id="node-config-input-protocontent">
+            </div>
+            <div class="form-row node-text-editor-row">
+                <div style="height: 200px;" class="node-text-editor" id="node-config-input-protocontent-editor"></div>
+            </div>
         </div>
-        <div class="form-row node-text-editor-row">
-            <div style="height: 200px;" class="node-text-editor" id="node-config-input-protocontent-editor"></div>
+        <div class="form-row protobuf-validate">
+            <button type="button" class="red-ui-button" id="node-config-protobuf-validate">Validate</button>
+            <span id="node-config-protobuf-validate-result" role="status"></span>
         </div>
-    </div>
-    <div class="form-row">
-        <label for="node-config-input-keepCase"><i class="fa fa-code"></i> Keep case</label>
-        <input type="checkbox" id="node-config-input-keepCase" style="display: inline-block; width: auto; vertical-align: top;">
-        <span>Keep names like <code>device_id</code></span>
-    </div>
-    <div class="form-row" style="display: flex; align-items: center; gap: 8px;">
-        <button type="button" class="red-ui-button" id="node-config-protobuf-validate" style="flex: 0 0 auto;">
-            <i class="fa fa-check"></i> Validate
-        </button>
-        <span id="node-config-protobuf-validate-result" style="display: none; flex: 1 1 auto;"></span>
+        <div class="form-row" id="protobuf-watch-row">
+            <label for="node-config-input-watchFile">Watch file</label>
+            <input type="checkbox" id="node-config-input-watchFile"> <span class="protobuf-note">Reload when a file changes</span>
+        </div>
+        <div class="form-row">
+            <label for="node-config-input-keepCase">Keep case</label>
+            <input type="checkbox" id="node-config-input-keepCase"> <span class="protobuf-note">Keep names such as <code>device_id</code></span>
+        </div>
     </div>
 </script>
 
 <script type="text/markdown" data-help-name="protobuf-file">
-Loads one or more protobuf schema files for encode and decode nodes.
+Loads a protobuf schema for the encode and decode nodes.
 
-### Configuration
+### Options
 
-: Name (string) : Optional display name shown in the configuration nodes panel and in the encode/decode proto file dropdown. Defaults to the file name when blank.
-: Source (select) : Where the schema comes from - a file path (default) or an inline definition typed into the editor.
-: Proto path (string) : Path to a `.proto` file, or to one descriptor file (`.binpb`, `.desc`, `.protoset`). Use commas to load multiple `.proto` files.
-: Watch file (boolean) : Reloads the protobuf root when any configured file changes.
-: Keep case (boolean) : Passes `keepCase` to protobuf.js so snake_case field names stay unchanged.
+- **Name**: An optional name. If it is empty, the node shows the file name.
+- **Source**: **File path** loads files from disk. **Inline definition** uses the text that you type in the editor.
 
-### Details
+### Proto path
 
-Use commas to load multiple `.proto` files. All listed files are watched; rapid changes trigger a single reload.
+The path of a `.proto` file. Separate several files with commas. The node also loads the files that they import. Example: `/flows/protos/messages.proto,/flows/protos/common.proto`.
 
-Example: `/flows/protos/messages.proto,/flows/protos/common.proto`.
+You can also give one descriptor file. A descriptor file holds a compiled schema. It must be the only path. Make it on your own machine with `protoc`. This package does not contain or run `protoc`.
 
-By default protobuf.js converts snake_case field names to camelCase. Enable `keepCase` to keep snake_case names in encoded and decoded objects.
+```
+protoc --include_imports --descriptor_set_out=schema.binpb schema.proto
+```
 
-Example: `device_id` stays `device_id` instead of becoming `deviceId`.
+The file name ends with `.binpb`, `.desc`, or `.protoset`. A descriptor with no message type is an error. Guide: [Self-describing messages](https://protobuf.dev/programming-guides/techniques/#self-description).
 
-### Descriptor file
+### Inline definition
 
-A descriptor file holds a compiled schema. Make it with `protoc` on your own machine: `protoc --include_imports --descriptor_set_out=schema.binpb schema.proto`. Give its path as the only path. Keep case, Validate, and Watch file work as for a `.proto` file. This package does not run or contain `protoc`.
+Type or paste the schema in the editor. **Save** and **Open** keep it in the Node-RED library. An inline schema must be complete, because the node cannot load an `import` from text. Use a file path for a schema with imports. The template uses edition 2024. `protoc` 32 and newer read it.
 
-### Source: file path vs inline
+### Watch file
 
-In **File path** mode the node loads the `.proto` file(s) from disk and can watch them for changes. In **Inline definition** mode you type or paste the schema directly into the editor; the **Save**/**Open** buttons store and load it through the Node-RED library (default `.proto` extension). Inline definitions must be self-contained - protobuf.js cannot resolve `import` statements from inline text, so use file path mode for multi-file or chained schemas.
+Applies to a file path. When a listed file or an imported file changes, the node loads the schema again. Fast changes make one reload. If the new file is not valid, the node writes an error and keeps the last good schema. Guide: [Node.js fs.watch](https://nodejs.org/api/fs.html#fswatchfilename-options-listener).
+
+### Keep case
+
+By default, protobuf.js changes `device_id` to `deviceId` in JavaScript objects. With **Keep case**, the name stays `device_id`. The setting does not change ProtoJSON, which uses `deviceId`, or Text Format, which uses `device_id`. Every node that uses this schema follows the setting. Guide: [protobuf.js parse options](https://protobufjs.github.io/protobuf.js/IParseOptions.html).
 
 ### Validate
 
-The **Validate** button loads the configured path(s) or inline definition on the server and shows the message type names it finds, or the load error, beside the button. Use the listed names in the encode/decode **Type** field. It only loads the schema you entered - it does not browse the server's filesystem.
+The button loads the schema on the server. Below the schema, one line shows the number of message types, or the error. Open the line to see the names. Use a name in the **Type** field of the encode and decode nodes. Any change to the schema clears the line. The button only loads what you entered. It does not browse the server.
+
+### Edition 2026
+
+The node accepts `edition = "2026"`. The wire format is the same as in edition 2024. By default, `protoc` 36 and newer also enforce these rules, and **Validate** does not check them. A schema can pass **Validate** and still fail in `protoc`:
+
+- Visibility is `STRICT`. A type that another file imports needs `export`.
+- Naming is `STYLE2026`. Names that collide are an error, such as `has_x` next to `x`.
+- A message has at most 1500 fields and 1000 oneofs. A oneof has at most 1200 fields. An enum has at most 1700 values.
+
+Guides: [Feature settings for Editions](https://protobuf.dev/editions/features/) and the [protobuf 36.0 release notes](https://github.com/protocolbuffers/protobuf/releases/tag/v36.0).
 
 ### Example
 
-A minimal proto3 schema file:
+A small proto3 schema:
 
 ```proto
 syntax = "proto3";
@@ -261,25 +317,17 @@ syntax = "proto3";
 message SensorReading {
     string device_id = 1;
     double value = 2;
+    optional bool active = 3;
 }
 ```
 
-Load it here, then set the encode/decode **Type** field to `SensorReading`.
-
-> [!TIP]
-> **Schema tip:** plain proto3 scalar fields cannot distinguish "set to `false`/`0`" from "not set" - such values disappear after decode. Declare fields `optional` in proto3 when that distinction matters; proto2 and Editions schemas track presence by default.
->
-> ```proto
-> message SensorReading {
->     optional bool active = 3;  // false survives encode/decode
-> }
-> ```
+Load it, and then enter `SensorReading` in the **Type** field. A plain proto3 field loses the values `false`, `0`, and `""`. The `optional` field `active` keeps them.
 
 ### References
 
 - [proto3 language guide](https://protobuf.dev/programming-guides/proto3/)
 - [proto2 language guide](https://protobuf.dev/programming-guides/proto2/) - `required`, `optional`, and default values
-- [Protobuf Editions](https://protobuf.dev/programming-guides/editions/) - edition 2023 and 2024 schemas
-- [protobuf.js Root API](https://protobufjs.github.io/protobuf.js/Root.html) - file loading and the `keepCase` option
-- [Field presence](https://protobuf.dev/programming-guides/field_presence/) - implicit vs explicit presence and the `optional` keyword
+- [Protobuf Editions](https://protobuf.dev/programming-guides/editions/) - editions 2023, 2024, and 2026
+- [protobuf.js Root API](https://protobufjs.github.io/protobuf.js/Root.html) - how files are loaded
+- [Field presence](https://protobuf.dev/programming-guides/field_presence/) - why default values disappear
 </script>

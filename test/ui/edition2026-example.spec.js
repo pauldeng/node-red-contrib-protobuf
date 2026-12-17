@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./coverage.js');
 const path = require('node:path');
 const { startNodeRed } = require('../helpers/node-red.js');
 const { GOLDEN } = require('../helpers/edition2026-golden.js');

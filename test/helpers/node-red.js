@@ -1,5 +1,5 @@
 "use strict";
-/* global AbortController, AbortSignal, URL, WebSocket, fetch */
+/* global AbortController, URL, WebSocket, fetch */
 
 // Real Node-RED child process observed only through the admin API and the editor /comms
 // websocket. Rules: async/await only and no sleeps or polls; timers exist only as AbortSignal
