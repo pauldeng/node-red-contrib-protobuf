@@ -71,6 +71,55 @@ function convertBytesToBase64Url (messageType, object) {
     return object;
 }
 
+// A few bytes can make a large object: an empty sub-message has 2 bytes. This is the number of objects
+// and 64-bit values that one payload can make. A large payload can make one for each 16 bytes.
+const MAX_OBJECTS = 1000000;
+const MIN_BYTES_PER_OBJECT = 16;
+class HostileBufferError extends Error {}
+
+// protobuf.js makes a reader for the payload, for each frame, and for the value of each Any. Count in
+// all of them, only while this node decodes one payload.
+function withObjectLimit (byteLength, convert) {
+    const { Reader } = protobufjs;
+    const { create } = Reader;
+    const limit = Math.max(MAX_OBJECTS, byteLength / MIN_BYTES_PER_OBJECT);
+    let objects = 0;
+    const count = () => {
+        objects++;
+        if (objects > limit) {
+            throw new HostileBufferError(`Buffer dropped: ${byteLength} bytes make more than ${Math.floor(limit)} objects. To decode it, clear "Drop hostile buffers".`);
+        }
+    };
+    const guard = {
+        tag () {
+            const tag = Reader.prototype.tag.call(this);
+            // Wire types 2 and 3: a message, a map entry, a string, bytes, a packed list, or a group.
+            if ((tag & 7) === 2 || (tag & 7) === 3) {
+                count();
+            }
+            return tag;
+        }
+    };
+    for (const name of ['int64', 'uint64', 'sint64', 'fixed64', 'sfixed64']) {
+        guard[name] = function () {
+            count();
+            return Reader.prototype[name].call(this);
+        };
+    }
+    Reader.create = (buffer) => {
+        count();
+        return Object.assign(create(buffer), guard);
+    };
+    try {
+        return convert();
+    }
+    finally {
+        Reader.create = create;
+    }
+}
+// The first call replaces Reader.create, so make it before withObjectLimit() keeps the function.
+protobufjs.Reader.create(Buffer.alloc(0));
+
 // protobuf.js stores a 64-bit map key as 8 raw characters. If these are 8 digits, it later takes them
 // for the number itself, so that two keys can become one. Store the number, only while this node decodes.
 function withDecimalKeys (convert) {
@@ -129,6 +178,7 @@ module.exports = function (RED) {
         this.delimitedOutput = config.delimitedOutput || 'messages';
         this.decodeOptions = buildDecodeOptions(config);
         this.bytesType = config.bytesType;
+        this.dropHostile = config.dropHostile !== false;
         this.outputFormat = config.outputFormat === 'protojson' || config.outputFormat === 'textformat' ? config.outputFormat : 'object';
         const node = this;
 
@@ -144,7 +194,7 @@ module.exports = function (RED) {
 
             const decoded = [];
             let incomplete = false;
-            try {
+            const decodePayload = () => {
                 for (const bytes of node.delimited ? readFrames(msg.payload) : [msg.payload]) {
                     try {
                         decoded.push(withDecimalKeys(() => decodeToObject(messageType, messageType.decode(bytes), node)));
@@ -159,9 +209,21 @@ module.exports = function (RED) {
                         decoded.push(withDecimalKeys(() => decodeToObject(messageType, exception.instance, node)));
                     }
                 }
+            };
+            try {
+                if (node.dropHostile) {
+                    withObjectLimit(msg.payload?.length ?? 0, decodePayload);
+                }
+                else {
+                    decodePayload();
+                }
             }
             catch (exception) {
-                if (exception instanceof protobufjs.util.ProtocolError) {
+                const hostile = [exception, exception.cause].find((error) => error instanceof HostileBufferError);
+                if (hostile) {
+                    completeWithError(done, hostile, 'Buffer dropped');
+                }
+                else if (exception instanceof protobufjs.util.ProtocolError) {
                     completeWithError(done, missingError(exception), 'Required field missing');
                 }
                 else if (exception.cause) {

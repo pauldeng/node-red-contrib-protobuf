@@ -75,6 +75,7 @@ The help tab of each node in the editor describes every option. This table shows
 | Get 64-bit numbers as Number or BigInt | decode | **Output format**: **JavaScript object**. **Object options**: **Longs**. |
 | Get default values and empty lists in the output | decode | **Output format**: **JavaScript object**. **Object options**: **Defaults**, **Empty arrays**, **Empty objects**. |
 | Keep `optional_string` instead of `optionalString` | protobuf-file | Select **Keep case**. In decode, set **Output format** to **JavaScript object**. ProtoJSON output always has `optionalString`. |
+| Accept a buffer with more than 1,000,000 objects from a trusted sender | decode | Clear **Drop hostile buffers**. See [Untrusted input](#untrusted-input). |
 | Load a changed schema file without a deploy | protobuf-file | Select **Watch file**. This is the default. |
 
 ## Schema sources
@@ -147,15 +148,21 @@ Proto3 does not send a field that has its default value (`false`, `0`, `""`). Af
 
 ## Untrusted input
 
-Decode is synchronous. A small hostile buffer can use much memory. Measured on one machine with Node.js 26 and the default heap limit:
+Decode is synchronous. A small hostile buffer can make a very large object, because an empty sub-message has only 2 bytes. The option **Drop hostile buffers** of the decode node stops this. It is on by default, also for the nodes of an older flow. The node counts objects and 64-bit values while it decodes. Above 1,000,000 in one payload, it reports an error and sends nothing. A payload larger than 16 MB can make one for each 16 bytes.
 
-| Input | Size | Time | Added memory |
+Measured on one machine with Node.js 26 and the default heap limit:
+
+| Input | Size | Option off | Option on |
 | --- | --- | --- | --- |
-| Empty sub-messages | 10 MB | 2 s | 1.1 GB |
-| Empty delimited frames, one message each | 10 MB | 18 s | 1.5 GB |
-| Empty sub-messages, or empty delimited frames with one message each | 20 MB | Node-RED stops (out of memory) | - |
+| Empty sub-messages | 10 MB | 2 s, 1.1 GB | Dropped in 0.2 s, 0.1 GB |
+| Empty delimited frames, one message each | 10 MB | 18 s, 1.5 GB | Dropped in 1 s, 0.2 GB |
+| Empty sub-messages, or empty delimited frames with one message each | 20 MB | Node-RED stops (out of memory) | Dropped in 1 s or less, 0.2 GB |
 
-A normal buffer of 10 MB with small items adds about 200 MB. The nodes have no size limit. Limit the size before **decode**, in a Function node:
+The measured type has 8 fields. A type with many fields takes longer: empty frames of a type with more than 150 fields block Node-RED for about 6 s before the drop.
+
+Clear the option only if you trust the sender and have real messages above the limit. The limit does not count the values that **Defaults**, **Empty arrays**, and **Empty objects** add.
+
+The option does not limit the size of a payload. A normal buffer of 10 MB with small items adds about 200 MB. If a sender is not trusted, also limit the size before **decode**, in a Function node:
 
 ```js
 if (!Buffer.isBuffer(msg.payload) || msg.payload.length > 1048576) {

@@ -25,11 +25,13 @@ For flows that match one of these cases. Each case gave wrong data or a differen
 - **Empty Type field.** An empty **Type** gave `messageType.verify is not a function` in encode and `messageType.decode is not a function` in decode. Both nodes now give the error "No protobuf type supplied!". Encode gives this error also with **Warn and drop**, where 2.0.2 wrote a warning. Set **Type** or `msg.protobufType`.
 - **Status after a partial frame.** After a partial frame in delimited mode, the status stays **Message incomplete**. It was **Processed**. Change any Status node that waits for **Processed**.
 - **Delimited decode and a payload that is not a `Buffer`.** The error is now "Wire format is invalid: illegal buffer", with a red status. It was `illegal buffer`, with no status. Send a `Buffer`.
+- **Decode and hostile buffers.** The new option **Drop hostile buffers** is on, also for the nodes of a saved flow. A payload that makes more than 1,000,000 objects and 64-bit values is now an error, and the node sends nothing. If you have real messages of this kind from a trusted sender, clear the option.
 - **Example schemas.** The examples now use the official test schemas of the protobuf project. The old files in `examples/protos/`, such as `proto3.proto` and `sensor.proto`, are gone. If your flow uses one of them, copy the file from version 2.0.2 to your own folder and change **Proto path**.
 - **Error text.** A decode error for a buffer that is cut short now says "truncated message". A strict encode warning or error now includes the reason, for example `color: enum value expected`. Change any flow that compares this text.
 
 ### Added
 
+- **Drop hostile buffers** in the decode node. A buffer of 20 MB with empty sub-messages stopped Node-RED (out of memory). The node now drops it in less than 1 second. The field `dropHostile` is not in older flows, and then the option is on.
 - ProtoJSON and Text Format. **Encode** has two more values in **Input**. **Decode** has the new list **Output format** with the values JavaScript object, ProtoJSON, and Text Format. A new node starts with ProtoJSON in both lists, because it gives the same results as the official tools. The nodes of a saved flow keep Strict and JavaScript object. The field `outputFormat` is new. A flow saved without it keeps the object output.
 - Binary descriptor files. **Proto path** accepts one `.binpb`, `.desc`, or `.protoset` file. **Validate**, **Watch file**, and **Keep case** work as for a `.proto` file.
 - Protobuf Edition 2026. The examples `09 edition 2026 round trip` and `10 protojson and text format` show the new features.
@@ -54,7 +56,7 @@ For flows that match one of these cases. Each case gave wrong data or a differen
 ### Changed
 
 - protobuf.js 8.8.1. It brings the security fixes of 8.8.0 and causes the changes above for Defaults, enum aliases, integer defaults, and malformed data.
-- The dialogs are simpler. Encode has 6 rows. Decode has 5 rows and one closed section, **Object options**, that shows how many options are not the default. **Validate** is next to the schema.
+- The dialogs are simpler. Encode has 6 rows. Decode has 6 rows and one closed section, **Object options**, that shows how many options are not the default. **Validate** is next to the schema.
 - The list **Bytes** is removed from the encode dialog. Both of its values accept both base64 alphabets. The saved value `inputBytesType` stays in saved flows, and the node ignores it.
 - **Proto file** is now **Schema** in encode and decode, because the schema can also be inline. The saved field `protofile` does not change.
 - **Defaults** disables **Empty arrays** and **Empty objects** in the decode dialog, because it includes both.

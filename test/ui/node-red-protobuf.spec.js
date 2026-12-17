@@ -238,6 +238,7 @@ test('Node-RED editor dialogs expose modern protobuf configuration UI', async ({
                     outputLabel: decode.outputLabels,
                     delimitedDefault: decode.defaults.delimited && decode.defaults.delimited.value,
                     delimitedOutputDefault: decode.defaults.delimitedOutput && decode.defaults.delimitedOutput.value,
+                    dropHostileDefault: decode.defaults.dropHostile && decode.defaults.dropHostile.value,
                     outputFormatDefault: decode.defaults.outputFormat && decode.defaults.outputFormat.value,
                     enumsTypeDefault: decode.defaults.enumsType && decode.defaults.enumsType.value,
                     longsTypeDefault: decode.defaults.longsType && decode.defaults.longsType.value,
@@ -285,6 +286,7 @@ test('Node-RED editor dialogs expose modern protobuf configuration UI', async ({
         expect(definitions.encode.validationFailureDefault).toBe('warn');
         expect(definitions.decode.delimitedDefault).toBe(false);
         expect(definitions.decode.delimitedOutputDefault).toBe('messages');
+        expect(definitions.decode.dropHostileDefault).toBe(true);
         expect(definitions.decode.outputFormatDefault).toBe('protojson');
         expect(definitions.decode.enumsTypeDefault).toBe('String');
         expect(definitions.decode.longsTypeDefault).toBe('String');
@@ -296,7 +298,7 @@ test('Node-RED editor dialogs expose modern protobuf configuration UI', async ({
         expect(definitions.decode.decodeJsonDefault).toBe(false);
 
         // One label column: every label starts at the same x and has the same width.
-        for (const [id, labels] of [['encode-node', ['name', 'protofile', 'protoType', 'inputConversion', 'delimited', 'validationFailure']], ['decode-node', ['name', 'protofile', 'protoType', 'delimited', 'outputFormat']]]) {
+        for (const [id, labels] of [['encode-node', ['name', 'protofile', 'protoType', 'inputConversion', 'delimited', 'validationFailure']], ['decode-node', ['name', 'protofile', 'protoType', 'delimited', 'outputFormat', 'dropHostile']]]) {
             await openNodeDialog(page, id);
             const boxes = await page.evaluate((names) => names.map((name) => {
                 const box = globalThis.document.querySelector(`label[for="node-input-${name}"]`).getBoundingClientRect();

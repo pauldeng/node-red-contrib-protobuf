@@ -56,9 +56,13 @@ Plain proto3 does not send a field that has its default value (`false`, `0`, `""
 
 **Longs** `String` is exact and safe for JSON. `Number` loses precision above 2^53. `BigInt` is exact, but `JSON.stringify` fails on it.
 
+## The error is "Buffer dropped: ... bytes make more than ... objects"
+
+The payload makes very many objects for its size, as a hostile buffer does. If you trust the sender, clear **Drop hostile buffers** in the decode node. Or send the data in more than one message.
+
 ## Node-RED stops or uses much memory on decode
 
-Decode is synchronous, and a hostile buffer can use all memory. Limit the size before **decode**. See [Untrusted input](../README.md#untrusted-input).
+Decode is synchronous, and a hostile buffer can use all memory. Keep **Drop hostile buffers** on in the decode node, and limit the size before **decode**. See [Untrusted input](../README.md#untrusted-input).
 
 ## The editor test or the example fails to find a schema
 

@@ -18,6 +18,7 @@
             decodeJson: { value: false },
             // For a new node. A flow of version 2 has no value, and then the node uses "object".
             outputFormat: { value: "protojson" },
+            dropHostile: { value: true },
         },
         inputs: 1,
         outputs: 1,
@@ -34,6 +35,8 @@
                     this.selectedIndex = 0;
                 }
             });
+            // An old flow has no value, and then the protection is on.
+            $("#node-input-dropHostile").prop("checked", this.dropHostile !== false);
             // Suggest the types of the selected schema. A failure is silent, because free text works.
             var select = $("#node-input-protofile");
             var list = $("#node-input-protoType-list");
@@ -139,6 +142,10 @@
                 <option value="textformat">Text Format (string)</option>
             </select>
         </div>
+        <div class="form-row">
+            <label for="node-input-dropHostile">Protection</label>
+            <input type="checkbox" id="node-input-dropHostile"> <span class="protobuf-note">Drop hostile buffers</span>
+        </div>
         <details id="node-input-details">
             <summary id="node-input-details-title">Object options</summary>
             <div class="form-row">
@@ -225,6 +232,12 @@ Guide: [Streaming multiple messages](https://protobuf.dev/programming-guides/tec
 - **Text Format**: A string, for example `optional_int64: 9223372036854775807`. Guide: [Text Format specification](https://protobuf.dev/reference/protobuf/textformat-spec/).
 
 With ProtoJSON or Text Format, the object options do not apply. The dialog hides them and keeps their values. A missing required field is an error, and the node sends nothing.
+
+### Protection
+
+**Drop hostile buffers** is on by default. A small buffer can make a very large object: an empty sub-message has only 2 bytes. A buffer of 20 MB can use all memory and stop Node-RED. With this option, the node counts the objects and the 64-bit values while it decodes. If one payload makes more than 1,000,000, the node stops, reports an error, and sends nothing. A Catch node can handle the error. A payload larger than 16 MB can make one object for each 16 bytes.
+
+Clear the option only if you trust the sender and have real messages above the limit. The limit does not count the values that **Defaults**, **Empty arrays**, and **Empty objects** add. For the size of a payload, see [Untrusted input](https://github.com/pauldeng/node-red-contrib-protobuf#untrusted-input).
 
 ### Object options
 

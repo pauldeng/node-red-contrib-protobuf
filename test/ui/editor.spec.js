@@ -159,7 +159,7 @@ test('a flow of version 2 does not get the default format of a new node', async 
     const nr = await start(page, [
         { id: 'tab', type: 'tab', label: 'old' },
         { id: 'pf', type: 'protobuf-file', protopath: TEST_PROTO, watchFile: false },
-        ...['open', 'closed'].flatMap((key, index) => [
+        ...['open', 'closed', 'untouched'].flatMap((key, index) => [
             { id: `${key}-enc`, type: 'encode', z: 'tab', protofile: 'pf', protoType: 'TestType', x: 300, y: 60 + index * 60, wires: [[]] },
             { id: `${key}-dec`, type: 'decode', z: 'tab', protofile: 'pf', protoType: 'TestType', x: 500, y: 60 + index * 60, wires: [[]] },
         ]),
@@ -170,16 +170,28 @@ test('a flow of version 2 does not get the default format of a new node', async 
         await save(page);
         await edit(page, 'open-dec');
         await expect(page.locator('#node-input-outputFormat')).toHaveValue('object');
+        await expect(page.locator('#node-input-dropHostile')).toBeChecked();
         await save(page);
+        // The user can turn the protection off, and the value stays.
+        await edit(page, 'closed-dec');
+        await page.locator('#node-input-outputFormat').selectOption('protojson');
+        await page.locator('#node-input-dropHostile').uncheck();
+        await save(page);
+        await edit(page, 'closed-dec');
+        await expect(page.locator('#node-input-dropHostile')).not.toBeChecked();
+        await page.locator('#node-dialog-cancel').click();
         await page.evaluate(() => globalThis.RED.nodes.dirty(true));
         await deploy(page);
         const flow = await nr.api('GET', '/flows');
         const saved = (id) => (flow.flows ?? flow).find((node) => node.id === id);
         expect(saved('open-enc').inputConversion).toBe('strict');
         expect(saved('open-dec').outputFormat).toBe('object');
+        expect(saved('open-dec').dropHostile).toBe(true);
+        expect(saved('closed-dec').dropHostile).toBe(false);
         // A value here would change what the node does.
         expect(saved('closed-enc').inputConversion).toBeUndefined();
-        expect(saved('closed-dec').outputFormat).toBeUndefined();
+        expect(saved('untouched-dec').outputFormat).toBeUndefined();
+        expect(saved('untouched-dec').dropHostile).toBeUndefined();
     }
     finally {
         await nr.stop();
@@ -281,6 +293,7 @@ test('decode dialog: object options by keyboard, count in the title, open when n
         await expect(page.locator('#node-input-delimitedOutput-row')).toBeVisible();
         await next('#node-input-delimitedOutput');
         await next('#node-input-outputFormat');
+        await next('#node-input-dropHostile');
         await next('#node-input-details-title');
         await page.keyboard.press('Enter');
         await expect(page.locator('#node-input-details')).toHaveJSProperty('open', true);
