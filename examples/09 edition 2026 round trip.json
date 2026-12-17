@@ -1,0 +1,95 @@
+[
+    {
+        "id": "edition2026-trip-comment",
+        "type": "comment",
+        "name": "Protobuf Editions: edition 2026",
+        "info": "This flow encodes three `Edition2026Type` messages into one delimited buffer, and decodes them again. Each message is one Debug entry.\n\nEdition 2026 has the same wire format and field syntax as edition 2024. It needs protobuf.js 8.8.0 or newer. Older versions reject `edition = \"2026\"`.\n\nThree defaults are new, and only protoc enforces them. Symbols are local, so a type that another file imports needs `export`. Names must follow STYLE2026. Messages and enums have size limits.\n\nThe protobuf-file node does not enforce these rules. Validate can show Loaded for a schema that protoc rejects. Check the schema with protoc 36 or newer.\n\nThe `id` field of `detail` uses `features.field_presence = LEGACY_REQUIRED`. A `detail` without `id` is not complete, and decode gives an error.\n\nGuide: https://protobuf.dev/programming-guides/editions/\n\nThe protobuf-file config node points at:\n\n    node_modules/@pauldeng/node-red-contrib-protobuf/examples/protos/edition2026.proto\n\nThis relative path works when Node-RED runs from your user directory (for example `~/.node-red`). If the proto file fails to load, open the protobuf-file config node and enter the absolute path on your machine.",
+        "x": 250,
+        "y": 60,
+        "wires": []
+    },
+    {
+        "id": "edition2026-trip-inject",
+        "type": "inject",
+        "name": "send three Edition2026Type messages",
+        "props": [
+            {
+                "p": "payload",
+                "v": "[{\"name\":\"alpha\",\"count\":7,\"tags\":[\"a\",\"b\"],\"level\":\"HIGH\",\"detail\":{\"id\":\"d1\",\"note\":\"n1\"}},{\"name\":\"beta\",\"count\":0,\"level\":\"LOW\",\"detail\":{\"id\":\"d2\"}},{\"name\":\"\",\"tags\":[\"only\"],\"detail\":{\"id\":\"d3\",\"note\":\"\"}}]",
+                "vt": "json"
+            },
+            {
+                "p": "topic",
+                "v": "",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "x": 250,
+        "y": 140,
+        "wires": [
+            [
+                "edition2026-trip-encode"
+            ]
+        ]
+    },
+    {
+        "id": "edition2026-trip-encode",
+        "type": "encode",
+        "name": "",
+        "protofile": "edition2026-trip-protofile",
+        "protoType": "examples.edition2026.Edition2026Type",
+        "delimited": true,
+        "inputConversion": "fromObject",
+        "x": 540,
+        "y": 140,
+        "wires": [
+            [
+                "edition2026-trip-decode"
+            ]
+        ]
+    },
+    {
+        "id": "edition2026-trip-decode",
+        "type": "decode",
+        "name": "",
+        "protofile": "edition2026-trip-protofile",
+        "protoType": "examples.edition2026.Edition2026Type",
+        "delimited": true,
+        "delimitedOutput": "messages",
+        "x": 730,
+        "y": 140,
+        "wires": [
+            [
+                "edition2026-trip-debug"
+            ]
+        ]
+    },
+    {
+        "id": "edition2026-trip-debug",
+        "type": "debug",
+        "name": "decoded object",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 930,
+        "y": 140,
+        "wires": []
+    },
+    {
+        "id": "edition2026-trip-protofile",
+        "type": "protobuf-file",
+        "protopath": "node_modules/@pauldeng/node-red-contrib-protobuf/examples/protos/edition2026.proto",
+        "watchFile": false,
+        "keepCase": false
+    }
+]

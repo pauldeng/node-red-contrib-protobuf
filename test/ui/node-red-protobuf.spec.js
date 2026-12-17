@@ -292,6 +292,7 @@ test('Node-RED import menu lists the packaged example flows', async ({ page }) =
             '06 edition 2024 round trip',
             '07 delimited stream',
             '08 chained protos',
+            '09 edition 2026 round trip',
         ];
         for (const name of exampleNames) {
             await expect(examplesTab.locator('.red-ui-treeList-label', { hasText: name })).toBeVisible();

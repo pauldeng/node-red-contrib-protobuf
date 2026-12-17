@@ -17,6 +17,9 @@
   "scripts": {
     "test": "mocha \"test/**/*spec.js\" --ignore \"test/ui/**/*.spec.js\"",
     "test:ui": "playwright test",
+    "test:smoke": "node scripts/smoke.js",
+    "test:tracer": "node --test --test-concurrency=1 test/runtime/edition2026.test.js && playwright test test/ui/edition2026-example.spec.js && node scripts/smoke.js",
+    "test:runtime": "node --test --test-concurrency=1 \"test/runtime/**/*.test.js\"",
     "coverage": "nyc --reporter=text --reporter=lcov npm test",
     "lint": "eslint .",
     "lint-fix": "eslint . --fix",
@@ -69,6 +72,6 @@
     "nyc": "^18.0.0"
   },
   "dependencies": {
-    "protobufjs": "^8.7.0"
+    "protobufjs": "^8.8.1"
   }
 }

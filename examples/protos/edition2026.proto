@@ -1,0 +1,29 @@
+// Protobuf Editions example schema (edition 2026).
+// Edition 2026 has the same wire format and field syntax as edition 2024.
+// Symbols are local by default, so a type that another file imports needs
+// `export`. A type that only this file uses can say `local`.
+// Guide: https://protobuf.dev/programming-guides/editions/
+edition = "2026";
+
+package examples.edition2026;
+
+export message Edition2026Type {
+    string name = 1;
+    int32 count = 2;
+    repeated string tags = 3;
+    Level level = 4;
+    // Last field on purpose: the nested message is the last thing on the wire.
+    Detail detail = 5;
+
+    local enum Level {
+        LEVEL_UNSPECIFIED = 0;
+        LOW = 1;
+        HIGH = 2;
+    }
+
+    message Detail {
+        // The wire must carry this field, or decoding reports a missing field.
+        string id = 1 [features.field_presence = LEGACY_REQUIRED];
+        string note = 2;
+    }
+}

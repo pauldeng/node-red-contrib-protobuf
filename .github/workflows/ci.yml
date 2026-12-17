@@ -43,3 +43,25 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run test:ui
+
+  tracer:
+    name: Tracer path
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24.x
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:tracer
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: tracer-test-results
+          path: test-results/
+          if-no-files-found: ignore

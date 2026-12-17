@@ -94,6 +94,49 @@ function decodeToObject (messageType, message, options, bytesType) {
     return bytesType === 'Base64Url' ? convertBytesToBase64Url(messageType, object) : object;
 }
 
+// protobuf.js does not say which level of a message lacks a required field. The partial message
+// is the requested type only if that type cannot appear below itself. Calculated once per type,
+// and only after the first ProtocolError.
+const containsItself = new WeakMap();
+function canContainItself (type) {
+    if (!containsItself.has(type)) {
+        const visited = new Set();
+        const pending = [type];
+        let found = false;
+        while (!found && pending.length > 0) {
+            for (const field of pending.pop().fieldsArray) {
+                // Inline schemas are not resolved at load time. An unresolvable field cannot be
+                // attributed, so treat it like a type that contains itself (never throw here).
+                let next;
+                try {
+                    next = field.resolve().resolvedType;
+                }
+                catch {
+                    found = true;
+                    break;
+                }
+                if (next === type) {
+                    found = true;
+                }
+                else if (next instanceof protobufjs.Type && !visited.has(next)) {
+                    visited.add(next);
+                    pending.push(next);
+                }
+            }
+        }
+        containsItself.set(type, found);
+    }
+    return containsItself.get(type);
+}
+
+function isTopLevelMiss (messageType, exception) {
+    return exception.instance !== undefined && exception.instance.$type === messageType && !canContainItself(messageType);
+}
+
+function nestedMissError (exception) {
+    return new Error(`Required field is missing in a nested or recursive message: ${exception.message}`);
+}
+
 module.exports = function (RED) {
     function ProtobufDecodeNode (config) {
         RED.nodes.createNode(this, config);
@@ -188,11 +231,20 @@ module.exports = function (RED) {
                 const decodedMessages = [];
                 while (reader.pos < reader.len) {
                     try {
-                        const message = messageType.decodeDelimited(reader);
+                        // Skip the whole frame first: a ProtocolError must not leave the reader
+                        // inside a frame, and skip() throws if the frame is cut short.
+                        const length = reader.size();
+                        const start = reader.pos;
+                        reader.skip(length);
+                        const message = messageType.decode(reader.buf.subarray(start, reader.pos));
                         decodedMessages.push(decodeToObject(messageType, message, node.decodeOptions, node.bytesType));
                     }
                     catch (exception) {
                         if (exception instanceof protobufjs.util.ProtocolError) {
+                            if (!isTopLevelMiss(messageType, exception)) {
+                                completeWithError(msg, done, nestedMissError(exception), 'Required field missing');
+                                return;
+                            }
                             node.warn('Received message contains empty fields. Incomplete message will be forwarded.');
                             setStatus({fill: 'yellow', shape: 'dot', text: 'Message incomplete'});
                             decodedMessages.push(decodeToObject(messageType, exception.instance, node.decodeOptions, node.bytesType));
@@ -230,6 +282,10 @@ module.exports = function (RED) {
             }
             catch (exception) {
                 if (exception instanceof protobufjs.util.ProtocolError) {
+                    if (!isTopLevelMiss(messageType, exception)) {
+                        completeWithError(msg, done, nestedMissError(exception), 'Required field missing');
+                        return;
+                    }
                     node.warn('Received message contains empty fields. Incomplete message will be forwarded.');
                     setStatus({fill: 'yellow', shape: 'dot', text: 'Message incomplete'});
                     msg.payload = decodeToObject(messageType, exception.instance, node.decodeOptions, node.bytesType);

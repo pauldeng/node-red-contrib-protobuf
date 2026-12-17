@@ -21,7 +21,8 @@ const examples = {
     '05 edition 2023 round trip.json': { proto: 'edition2023.proto', protoType: 'Edition2023Type', kind: 'roundtrip' },
     '06 edition 2024 round trip.json': { proto: 'edition2024.proto', protoType: 'Edition2024Type', kind: 'roundtrip' },
     '07 delimited stream.json': { proto: 'proto3.proto', protoType: 'TestType', kind: 'delimited' },
-    '08 chained protos.json': { proto: 'sensor.proto', protoType: 'SensorReport', kind: 'roundtrip', imports: ['common.proto', 'location.proto'] }
+    '08 chained protos.json': { proto: 'sensor.proto', protoType: 'SensorReport', kind: 'roundtrip', imports: ['common.proto', 'location.proto'] },
+    '09 edition 2026 round trip.json': { proto: 'edition2026.proto', protoType: 'examples.edition2026.Edition2026Type', kind: 'delimited' }
 };
 
 const allowedNodeTypes = ['comment', 'inject', 'function', 'debug', 'encode', 'decode', 'protobuf-file'];
