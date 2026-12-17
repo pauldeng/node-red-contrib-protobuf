@@ -23,6 +23,7 @@ const SCHEMAS = {
     'edition = "2023";\nmessage Ed { string a = 1 [features.field_presence = LEGACY_REQUIRED]; string b = 2; }',
   color: 'syntax = "proto3";\nenum Color { RED = 0; BLUE = 1; }\nmessage Painted { Color color = 1; repeated int32 numbers = 2; }',
   req: P2 + "message Req { required string name = 1; optional string note = 2; }",
+  builtin: 'syntax = "proto3";\nmessage Child { bytes b = 1; }\nmessage M { Child toString = 1; repeated Child valueOf = 2; }',
   plain: 'syntax = "proto3";\nmessage Plain { string text = 1; int32 n = 2; }',
 };
 
@@ -193,6 +194,10 @@ add({ id: "base64-inherited", node: "encode", schema: "bytes", type: "Blob", pay
 // Convert plain object already rejects invalid base64 (and whitespace); it must still do so.
 add({ id: "base64-fromobject-bad", node: "encode", config: { ...FROM_OBJECT, inputBytesType: "Base64Url" }, schema: "bytes", type: "Blob", payload: { vt: "json", v: '{"data":"!!!"}' }, caught: [/^Error: Message is not valid under selected message type\. .*invalid encoding/], status: { fill: "red", text: "Message invalid" } });
 add({ id: "base64-fromobject-good", node: "encode", config: { ...FROM_OBJECT, inputBytesType: "Base64Url" }, schema: "bytes", type: "Blob", payload: { vt: "json", v: '{"data":"A-_B"}' }, out: ["0a0303efc1"], status: { fill: "green", text: "Processed" } });
+
+// A field can have the name of a JavaScript built-in. If it is not in the message, it is not in the output.
+add({ id: "builtin-name-absent", node: "decode", config: { bytesType: "Base64Url" }, schema: "builtin", type: "M", payload: { vt: "bin", v: "[]" }, out: ["{}"], status: { fill: "green", text: "Processed" } });
+add({ id: "builtin-name-set", node: "decode", config: { bytesType: "Base64Url" }, schema: "builtin", type: "M", payload: { vt: "bin", v: "[10,3,10,1,255,18,3,10,1,255]" }, out: ['{"toString":{"b":"_w"},"valueOf":[{"b":"_w"}]}'], status: { fill: "green", text: "Processed" } });
 
 defineTable("encode and decode defects", {
   configs: Object.entries(SCHEMAS).map(([key, source]) => ({ id: `pf-${key}`, type: "protobuf-file", sourceType: "inline", protocontent: source, watchFile: false })),

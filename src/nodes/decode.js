@@ -25,25 +25,14 @@ function buildDecodeOptions (config) {
     if (config.bytesType === 'Array') {
         options.bytes = Array;
     }
-    else if (config.bytesType === 'Base64Url') {
-        options.bytes = String;
-    }
     else if (config.bytesType !== 'Buffer') {
         options.bytes = String;
     }
     options.defaults = config.decodeDefaults === true;
-    if (config.decodeArrays === true) {
-        options.arrays = true;
-    }
-    if (config.decodeObjects === true) {
-        options.objects = true;
-    }
-    if (config.decodeOneofs === true) {
-        options.oneofs = true;
-    }
-    if (config.decodeJson === true) {
-        options.json = true;
-    }
+    options.arrays = config.decodeArrays === true;
+    options.objects = config.decodeObjects === true;
+    options.oneofs = config.decodeOneofs === true;
+    options.json = config.decodeJson === true;
     return options;
 }
 
@@ -56,37 +45,27 @@ function convertBytesToBase64Url (messageType, object) {
         return object;
     }
     for (const field of messageType.fieldsArray) {
-        const value = object[field.name];
+        const value = Object.hasOwn(object, field.name) ? object[field.name] : undefined;
         if (value === undefined || value === null) {
             continue;
         }
+        let convert;
         if (field.type === 'bytes') {
-            if (field.map) {
-                for (const key of Object.keys(value)) {
-                    value[key] = toBase64Url(value[key]);
-                }
-            }
-            else if (field.repeated) {
-                object[field.name] = value.map(toBase64Url);
-            }
-            else {
-                object[field.name] = toBase64Url(value);
-            }
+            convert = toBase64Url;
         }
         else if (field.resolvedType && field.resolvedType.fieldsArray) {
-            if (field.map) {
-                for (const key of Object.keys(value)) {
-                    convertBytesToBase64Url(field.resolvedType, value[key]);
-                }
+            convert = (item) => convertBytesToBase64Url(field.resolvedType, item);
+        }
+        else {
+            continue;
+        }
+        if (field.map) {
+            for (const key of Object.keys(value)) {
+                value[key] = convert(value[key]);
             }
-            else if (field.repeated) {
-                for (const item of value) {
-                    convertBytesToBase64Url(field.resolvedType, item);
-                }
-            }
-            else {
-                convertBytesToBase64Url(field.resolvedType, value);
-            }
+        }
+        else {
+            object[field.name] = field.repeated ? value.map(convert) : convert(value);
         }
     }
     return object;
@@ -104,6 +83,18 @@ function decodeToObject (messageType, message, node) {
     }
     const object = messageType.toObject(message, node.decodeOptions);
     return node.bytesType === 'Base64Url' ? convertBytesToBase64Url(messageType, object) : object;
+}
+
+// The frames of a delimited buffer. Each frame is skipped before it is decoded: a ProtocolError must
+// not leave the reader inside a frame, and skip() throws if the frame is cut short.
+function* readFrames (payload) {
+    const reader = protobufjs.Reader.create(payload);
+    while (reader.pos < reader.len) {
+        const length = reader.size();
+        const start = reader.pos;
+        reader.skip(length);
+        yield reader.buf.subarray(start, reader.pos);
+    }
 }
 
 function isTopLevelMiss (messageType, exception) {
@@ -131,106 +122,65 @@ module.exports = function (RED) {
         const forwardsIncomplete = (exception, messageType) => node.outputFormat === 'object' && isTopLevelMiss(messageType, exception);
         const missingError = (exception) => node.outputFormat === 'object' ? nestedMissError(exception) : new Error(`Required field is missing: ${exception.message}`);
 
-        const { setStatus, completeWithError, completeWithoutError, resolveMessageType } = createNodeHelpers(node);
-
-        // decode() errors have no cause. An error with a cause comes from the output format.
-        function completeWithDecodeError (msg, done, exception) {
-            if (exception.cause) {
-                completeWithError(msg, done, exception, 'Output format failed');
-                return;
-            }
-            completeWithError(msg, done, new Error(`Wire format is invalid: ${exception.message}`), 'Wire format invalid');
-        }
+        const { setStatus, completeWithError, resolveMessageType } = createNodeHelpers(node);
 
         node.on('input', function (msg, send, done) {
             const messageType = resolveMessageType(msg, done);
             if (!messageType) return;
 
-            if (node.delimited) {
-                let reader;
-                try {
-                    reader = protobufjs.Reader.create(msg.payload);
-                }
-                catch (exception) {
-                    completeWithError(msg, done, new Error(`Wire format is invalid: ${exception.message}`), 'Wire format invalid');
-                    return;
-                }
-                const decodedMessages = [];
-                let incomplete = false;
-                while (reader.pos < reader.len) {
+            const decoded = [];
+            let incomplete = false;
+            try {
+                for (const bytes of node.delimited ? readFrames(msg.payload) : [msg.payload]) {
                     try {
-                        // Skip the whole frame first: a ProtocolError must not leave the reader
-                        // inside a frame, and skip() throws if the frame is cut short.
-                        const length = reader.size();
-                        const start = reader.pos;
-                        reader.skip(length);
-                        const message = messageType.decode(reader.buf.subarray(start, reader.pos));
-                        decodedMessages.push(decodeToObject(messageType, message, node));
+                        decoded.push(decodeToObject(messageType, messageType.decode(bytes), node));
                     }
                     catch (exception) {
-                        if (exception instanceof protobufjs.util.ProtocolError) {
-                            if (!forwardsIncomplete(exception, messageType)) {
-                                completeWithError(msg, done, missingError(exception), 'Required field missing');
-                                return;
-                            }
-                            node.warn('Received message contains empty fields. Incomplete message will be forwarded.');
-                            setStatus({fill: 'yellow', shape: 'dot', text: 'Message incomplete'});
-                            incomplete = true;
-                            decodedMessages.push(decodeToObject(messageType, exception.instance, node));
-                            continue;
+                        if (!(exception instanceof protobufjs.util.ProtocolError) || !forwardsIncomplete(exception, messageType)) {
+                            throw exception;
                         }
-                        completeWithDecodeError(msg, done, exception);
-                        return;
+                        node.warn('Received message contains empty fields. Incomplete message will be forwarded.');
+                        setStatus({fill: 'yellow', shape: 'dot', text: 'Message incomplete'});
+                        incomplete = true;
+                        decoded.push(decodeToObject(messageType, exception.instance, node));
                     }
                 }
-                if (decodedMessages.length === 0) {
-                    node.warn('Delimited payload is empty. Nothing to decode.');
-                    setStatus({fill: 'yellow', shape: 'dot', text: 'Payload empty'});
-                    completeWithoutError(done);
-                    return;
-                }
-                if (!incomplete) {
-                    setStatus({fill: 'green', shape: 'dot', text: 'Processed'});
-                }
-                if (node.delimitedOutput === 'array') {
-                    msg.payload = decodedMessages;
-                    send(msg);
-                }
-                else {
-                    for (const decodedMessage of decodedMessages) {
-                        const outMsg = RED.util.cloneMessage(msg);
-                        outMsg.payload = decodedMessage;
-                        send(outMsg);
-                    }
-                }
-                completeWithoutError(done);
-                return;
-            }
-
-            try {
-                const message = messageType.decode(msg.payload);
-                msg.payload = decodeToObject(messageType, message, node);
             }
             catch (exception) {
                 if (exception instanceof protobufjs.util.ProtocolError) {
-                    if (!forwardsIncomplete(exception, messageType)) {
-                        completeWithError(msg, done, missingError(exception), 'Required field missing');
-                        return;
-                    }
-                    node.warn('Received message contains empty fields. Incomplete message will be forwarded.');
-                    setStatus({fill: 'yellow', shape: 'dot', text: 'Message incomplete'});
-                    msg.payload = decodeToObject(messageType, exception.instance, node);
-                    send(msg);
-                    completeWithoutError(done);
-                    return;
+                    completeWithError(done, missingError(exception), 'Required field missing');
                 }
-                completeWithDecodeError(msg, done, exception);
+                else if (exception.cause) {
+                    // decode() errors have no cause. An error with a cause comes from the output format.
+                    completeWithError(done, exception, 'Output format failed');
+                }
+                else {
+                    completeWithError(done, new Error(`Wire format is invalid: ${exception.message}`), 'Wire format invalid');
+                }
                 return;
             }
 
-            setStatus({fill: 'green', shape: 'dot', text: 'Processed'});
-            send(msg);
-            completeWithoutError(done);
+            if (decoded.length === 0) {
+                node.warn('Delimited payload is empty. Nothing to decode.');
+                setStatus({fill: 'yellow', shape: 'dot', text: 'Payload empty'});
+                done();
+                return;
+            }
+            if (!incomplete) {
+                setStatus({fill: 'green', shape: 'dot', text: 'Processed'});
+            }
+            if (node.delimited && node.delimitedOutput !== 'array') {
+                for (const object of decoded) {
+                    const outMsg = RED.util.cloneMessage(msg);
+                    outMsg.payload = object;
+                    send(outMsg);
+                }
+            }
+            else {
+                msg.payload = node.delimited ? decoded : decoded[0];
+                send(msg);
+            }
+            done();
         });
     }
     RED.nodes.registerType('decode', ProtobufDecodeNode);

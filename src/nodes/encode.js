@@ -72,11 +72,10 @@ module.exports = function (RED) {
         this.protoType = config.protoType;
         this.delimited = config.delimited === true;
         this.inputConversion = ['fromObject', 'protojson', 'textformat'].includes(config.inputConversion) ? config.inputConversion : 'strict';
-        this.inputBytesType = config.inputBytesType === 'Base64Url' ? 'Base64Url' : 'String';
         this.validationFailure = config.validationFailure === 'error' ? 'error' : 'warn';
         const node = this;
 
-        const { setStatus, completeWithError, completeWithoutError, resolveMessageType } = createNodeHelpers(node);
+        const { setStatus, completeWithError, resolveMessageType } = createNodeHelpers(node);
 
         function invalidPayloadMessage (index) {
             if (index === undefined) {
@@ -85,14 +84,14 @@ module.exports = function (RED) {
             return `Message at index ${index} is not valid under selected message type.`;
         }
 
-        function completeInvalidPayload (msg, done, error) {
+        function completeInvalidPayload (done, error) {
             if (node.validationFailure === 'error') {
-                completeWithError(msg, done, error, 'Message invalid');
+                completeWithError(done, error, 'Message invalid');
                 return;
             }
             node.warn(error.message);
             setStatus({fill: 'yellow', shape: 'dot', text: 'Message invalid'});
-            completeWithoutError(done);
+            done();
         }
 
         function convertPayload (messageType, payload) {
@@ -142,39 +141,30 @@ module.exports = function (RED) {
             const messageType = resolveMessageType(msg, done);
             if (!messageType) return;
 
-            if (node.delimited) {
-                // Each payload object becomes one length-prefixed message in a single buffer.
-                const payloads = Array.isArray(msg.payload) ? msg.payload : [msg.payload];
-                const messages = [];
-                for (const [index, payload] of payloads.entries()) {
-                    const prepared = preparePayload(messageType, payload, index);
-                    if (prepared.error) {
-                        completeInvalidPayload(msg, done, prepared.error);
-                        return;
-                    }
-                    messages.push(prepared.message);
+            // In delimited mode, each payload object becomes one length-prefixed message in one buffer.
+            const payloads = node.delimited && Array.isArray(msg.payload) ? msg.payload : [msg.payload];
+            const messages = [];
+            for (const [index, payload] of payloads.entries()) {
+                const prepared = preparePayload(messageType, payload, node.delimited ? index : undefined);
+                if (prepared.error) {
+                    completeInvalidPayload(done, prepared.error);
+                    return;
                 }
-                const writer = protobufjs.Writer.create();
-                for (const message of messages) {
+                messages.push(prepared.message);
+            }
+            const writer = protobufjs.Writer.create();
+            for (const message of messages) {
+                if (node.delimited) {
                     messageType.encodeDelimited(message, writer);
                 }
-                msg.payload = writer.finish();
-                setStatus({fill: 'green', shape: 'dot', text: 'Processed'});
-                send(msg);
-                completeWithoutError(done);
-                return;
+                else {
+                    messageType.encode(message, writer);
+                }
             }
-
-            const prepared = preparePayload(messageType, msg.payload);
-            if (prepared.error) {
-                completeInvalidPayload(msg, done, prepared.error);
-                return;
-            }
-            // create a protobuf message and convert it into a buffer
-            msg.payload = messageType.encode(prepared.message).finish();
+            msg.payload = writer.finish();
             setStatus({fill: 'green', shape: 'dot', text: 'Processed'});
             send(msg);
-            completeWithoutError(done);
+            done();
         });
     }
     RED.nodes.registerType('encode', ProtobufEncodeNode);

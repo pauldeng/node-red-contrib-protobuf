@@ -157,12 +157,7 @@ module.exports = function (RED) {
             return;
         }
         try {
-            const root = loadProtoTypes({
-                sourceType: sourceType,
-                protopath: (body.protopath || '').trim(),
-                protocontent: body.protocontent,
-                keepCase: body.keepCase
-            });
+            const root = loadProtoTypes({ ...body, protopath: (body.protopath || '').trim() });
             res.json({ ok: true, types: collectTypeNames(root) });
         }
         catch (error) {
