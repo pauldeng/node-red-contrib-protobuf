@@ -13,8 +13,16 @@
         "type": "inject",
         "name": "send HelloWorld",
         "props": [
-            { "p": "payload", "v": "{\"optionalString\":\"Hello, World!\"}", "vt": "json" },
-            { "p": "topic", "v": "", "vt": "str" }
+            {
+                "p": "payload",
+                "v": "{\"optionalString\":\"Hello, World!\"}",
+                "vt": "json"
+            },
+            {
+                "p": "topic",
+                "v": "",
+                "vt": "str"
+            }
         ],
         "repeat": "",
         "crontab": "",
@@ -23,7 +31,11 @@
         "topic": "",
         "x": 200,
         "y": 140,
-        "wires": [["encode-basics-encode"]]
+        "wires": [
+            [
+                "encode-basics-encode"
+            ]
+        ]
     },
     {
         "id": "encode-basics-encode",
@@ -33,7 +45,12 @@
         "protoType": "protobuf_test_messages.proto3.TestAllTypesProto3",
         "x": 430,
         "y": 140,
-        "wires": [["encode-basics-debug"]]
+        "wires": [
+            [
+                "encode-basics-debug"
+            ]
+        ],
+        "inputConversion": "protojson"
     },
     {
         "id": "encode-basics-debug",

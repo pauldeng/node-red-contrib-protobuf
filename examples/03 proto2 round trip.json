@@ -13,8 +13,16 @@
         "type": "inject",
         "name": "send GroupFieldNoColon",
         "props": [
-            { "p": "payload", "v": "{\"data\":{\"groupInt32\":1}}", "vt": "json" },
-            { "p": "topic", "v": "", "vt": "str" }
+            {
+                "p": "payload",
+                "v": "{\"data\":{\"groupInt32\":1}}",
+                "vt": "json"
+            },
+            {
+                "p": "topic",
+                "v": "",
+                "vt": "str"
+            }
         ],
         "repeat": "",
         "crontab": "",
@@ -23,7 +31,11 @@
         "topic": "",
         "x": 200,
         "y": 140,
-        "wires": [["proto2-trip-encode"]]
+        "wires": [
+            [
+                "proto2-trip-encode"
+            ]
+        ]
     },
     {
         "id": "proto2-trip-encode",
@@ -33,7 +45,12 @@
         "protoType": "protobuf_test_messages.proto2.TestAllTypesProto2",
         "x": 430,
         "y": 140,
-        "wires": [["proto2-trip-decode"]]
+        "wires": [
+            [
+                "proto2-trip-decode"
+            ]
+        ],
+        "inputConversion": "protojson"
     },
     {
         "id": "proto2-trip-decode",
@@ -43,7 +60,12 @@
         "protoType": "protobuf_test_messages.proto2.TestAllTypesProto2",
         "x": 620,
         "y": 140,
-        "wires": [["proto2-trip-debug"]]
+        "wires": [
+            [
+                "proto2-trip-debug"
+            ]
+        ],
+        "outputFormat": "protojson"
     },
     {
         "id": "proto2-trip-debug",

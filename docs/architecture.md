@@ -72,7 +72,7 @@ At deploy, the node also watches the configured files before it reads them. A ch
 Each node has an `.html` file beside its `.js` file. The file has the defaults, the dialog, and the help. A help block uses `<script type="text/markdown" data-help-name="...">`, so Node-RED 5 shows GitHub-style alerts and tables.
 
 - The help of a node is the single source for its options. Do not copy it into other documents.
-- A saved flow must keep its field names, values, and defaults. A value that no list entry has shows the first entry.
+- A saved flow must keep its field names, values, and defaults. The default in the `.html` file is for a new node. The default in the `.js` file is for a flow that does not have the field. They are different for `inputConversion` and `outputFormat`. A value that no list entry has shows the first entry.
 - **Type** has a `<datalist>` with the types of the selected schema. It uses the Validate route. A failed request is silent, because free text works.
 - **Validate** clears its result on each edit. A reply that arrives after an edit is ignored.
 

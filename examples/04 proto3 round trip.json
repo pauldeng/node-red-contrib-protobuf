@@ -13,8 +13,16 @@
         "type": "inject",
         "name": "send MessageRepeatedField",
         "props": [
-            { "p": "payload", "v": "{\"repeatedNestedMessage\":[{\"a\":1234},{\"a\":5678}]}", "vt": "json" },
-            { "p": "topic", "v": "", "vt": "str" }
+            {
+                "p": "payload",
+                "v": "{\"repeatedNestedMessage\":[{\"a\":1234},{\"a\":5678}]}",
+                "vt": "json"
+            },
+            {
+                "p": "topic",
+                "v": "",
+                "vt": "str"
+            }
         ],
         "repeat": "",
         "crontab": "",
@@ -23,7 +31,11 @@
         "topic": "",
         "x": 200,
         "y": 140,
-        "wires": [["proto3-trip-encode"]]
+        "wires": [
+            [
+                "proto3-trip-encode"
+            ]
+        ]
     },
     {
         "id": "proto3-trip-encode",
@@ -33,7 +45,12 @@
         "protoType": "protobuf_test_messages.proto3.TestAllTypesProto3",
         "x": 430,
         "y": 140,
-        "wires": [["proto3-trip-decode"]]
+        "wires": [
+            [
+                "proto3-trip-decode"
+            ]
+        ],
+        "inputConversion": "protojson"
     },
     {
         "id": "proto3-trip-decode",
@@ -43,7 +60,12 @@
         "protoType": "protobuf_test_messages.proto3.TestAllTypesProto3",
         "x": 620,
         "y": 140,
-        "wires": [["proto3-trip-debug"]]
+        "wires": [
+            [
+                "proto3-trip-debug"
+            ]
+        ],
+        "outputFormat": "protojson"
     },
     {
         "id": "proto3-trip-debug",

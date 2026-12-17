@@ -33,12 +33,12 @@ const valid = [...samples.json, ...samples.text];
 
 // protobuf.js 8.8.1 gives something else for these samples. Each list must stay exact: if an update
 // of protobuf.js corrects one, the test fails and the entry goes.
-// - It drops a negative zero of a proto3 field from ProtoJSON.
+// - It drops a negative zero of a proto3 field, in ProtoJSON input and output.
 const NEGATIVE_ZERO = [
   "TestAllTypesProto3 NegDoubleFieldLargeNegativeExponentParsesAsNegZero",
   "TestAllTypesProto3 NegFloatFieldLargeNegativeExponentParsesAsNegZero",
 ];
-// - It does not keep the name of a proto2 group in lower case in ProtoJSON.
+// - The ProtoJSON name of a proto2 group is in lower case. It writes camel case, and refuses lower case.
 const GROUP_NAMES = [
   "TestAllTypesProto2 GroupFieldMultiWord",
   "TestAllTypesProto2 GroupFieldLowercasedMultiWord",
@@ -49,14 +49,17 @@ const FIELD_NAMES = ["TestAllTypesProto3", "TestAllTypesProto2"].flatMap((type) 
 // - It writes a float that rounds to zero, although proto3 does not send a zero.
 const ZERO = ["TestAllTypesProto3 FloatFieldLargeNegativeExponentParsesAsZero"];
 
-// A float has many decimal texts. Two texts are the same if they give the same 32 bits.
-const float32 = (text) => text.replace(/-?\d+(\.\d+)?e[+-]\d+/g, (number) => Math.fround(Number(number)));
-const shownAs = (sample, value) => (sample.name.startsWith("Float") ? float32(JSON.stringify(value)) : value);
+// - It writes a float with the digits of a double, for example 1.1754939304327482e-38 and not
+//   1.175494e-38. The number has the same 32 bits, and the test checks this.
+const FLOAT_DIGITS = ["TestAllTypesProto3", "TestAllTypesProto2"].flatMap((type) =>
+  ["FloatFieldMinPositiveValue", "FloatFieldMaxNegativeValue", "FloatFieldMaxPositiveValue", "FloatFieldMinNegativeValue", "FloatFieldQuotedExponentialValue"].map((name) => `${type} ${name}`));
+const float32 = (value) => JSON.stringify(value).replace(/-?\d+(\.\d+)?e[+-]\d+/g, (number) => Math.fround(Number(number)));
+// - It writes the entries of a map in the order of the input. A map has no order in protobuf, but protoc
+//   sorts the entries. The bytes have the same entries in another order, and the test checks this.
+const MAP_ORDER = ["TestAllTypesProto3 BoolMapField", "TestAllTypesProto3 Struct", "TestAllTypesProto2 BoolMapField"];
 
-// The entries of a map have no order, so compare the messages if the bytes are different.
 const types = new Map();
-function sameBytes(sample, hex) {
-  if (hex === sample.hex) return true;
+function sameMessage(sample, hex) {
   if (typeof hex !== "string" || hex.length !== sample.hex.length) return false;
   if (!types.has(sample.type)) {
     types.set(sample.type, new protobuf.Root().loadSync(path.join(PROTOS, SCHEMAS[sample.type])).lookupType(sample.type));
@@ -66,32 +69,44 @@ function sameBytes(sample, hex) {
   return isDeepStrictEqual(actual, wanted);
 }
 
-// name: the samples to send, how to make the payload, the settings, and the check of the result.
+// Bit for bit.
+const sameBytes = (sample, result) => result.payload === sample.hex;
+// name: the samples to send, how to make the payload, the settings, and the exact check of the result.
+// known: the samples that differ. close: what must still be true for the samples in MAP_ORDER and FLOAT_DIGITS.
+const trim = (value) => (typeof value === "string" ? value.trim() : value);
+const sameFloat = (sample, { payload }) => !FLOAT_DIGITS.includes(short(sample)) ||
+  float32(trim(payload)) === float32(typeof payload === "string" ? sample.text.trim() : sample.json);
+const sameMap = (sample, result) => !MAP_ORDER.includes(short(sample)) || sameMessage(sample, result.payload);
 const hexInput = (sample) => ({ hex: sample.hex });
 const textInput = (sample) => ({ text: sample.input });
 // The error says what is wrong with the input. It is not an internal error of JavaScript.
 const REASON = /^(Error: )?(Message is not valid under selected message type\. |Wire format is invalid: )(?!.*(Cannot read|undefined|is not a function)).+/;
 const refused = (_sample, result) => REASON.test(result.error);
 const routes = {
-  "ProtoJSON text to bytes": { samples: samples.json, input: textInput, chain: [["encode", { inputConversion: "protojson" }]], ok: (s, r) => sameBytes(s, r.payload), known: [] },
-  "ProtoJSON value to bytes": { samples: samples.json, input: (sample) => ({ text: JSON.parse(sample.input) }), chain: [["encode", { inputConversion: "protojson" }]], ok: (s, r) => sameBytes(s, r.payload), known: [] },
-  "Text Format to bytes": { samples: samples.text, input: textInput, chain: [["encode", { inputConversion: "textformat" }]], ok: (s, r) => sameBytes(s, r.payload), known: ZERO },
+  "ProtoJSON text to bytes": { samples: samples.json, input: textInput, chain: [["encode", { inputConversion: "protojson" }]], ok: sameBytes, known: MAP_ORDER, close: sameMap },
+  "ProtoJSON value to bytes": { samples: samples.json, input: (sample) => ({ text: JSON.parse(sample.input) }), chain: [["encode", { inputConversion: "protojson" }]], ok: sameBytes, known: MAP_ORDER, close: sameMap },
+  // The JSON that Google's library gives for the bytes must give the same bytes again.
+  // JSON.stringify() loses a negative zero, so send it as the string "-0", which ProtoJSON allows.
+  "official ProtoJSON of the bytes to bytes": { samples: valid, input: (sample) => ({ text: JSON.stringify(sample.json, (_, value) => (Object.is(value, -0) ? "-0" : value)) }), chain: [["encode", { inputConversion: "protojson" }]], ok: sameBytes, known: [...GROUP_NAMES, ...NEGATIVE_ZERO] },
+  "Text Format to bytes": { samples: samples.text, input: textInput, chain: [["encode", { inputConversion: "textformat" }]], ok: sameBytes, known: ZERO },
   "bytes to ProtoJSON": {
     samples: valid,
     input: hexInput,
     chain: [["decode", { outputFormat: "protojson" }]],
-    ok: (s, r) => isDeepStrictEqual(shownAs(s, r.payload), shownAs(s, s.json)),
-    known: [...GROUP_NAMES, ...NEGATIVE_ZERO],
+    ok: (s, r) => isDeepStrictEqual(r.payload, s.json),
+    known: [...GROUP_NAMES, ...NEGATIVE_ZERO, ...FLOAT_DIGITS],
+    close: sameFloat,
   },
   "bytes to Text Format": {
     samples: valid,
     input: hexInput,
     chain: [["decode", { outputFormat: "textformat" }]],
-    ok: (s, r) => typeof r.payload === "string" && shownAs(s, r.payload.trim()) === shownAs(s, s.text.trim()),
-    known: FIELD_NAMES,
+    ok: (s, r) => typeof r.payload === "string" && r.payload.trim() === s.text.trim(),
+    known: [...FIELD_NAMES, ...FLOAT_DIGITS],
+    close: sameFloat,
   },
-  "bytes to a JavaScript object and back": { samples: valid, input: hexInput, chain: [["decode", {}], ["encode", { inputConversion: "fromObject" }]], ok: (s, r) => sameBytes(s, r.payload), known: [] },
-  "bytes to ProtoJSON and back": { samples: valid, input: hexInput, chain: [["decode", { outputFormat: "protojson" }], ["encode", { inputConversion: "protojson" }]], ok: (s, r) => sameBytes(s, r.payload), known: NEGATIVE_ZERO },
+  "bytes to a JavaScript object and back": { samples: valid, input: hexInput, chain: [["decode", {}], ["encode", { inputConversion: "fromObject" }]], ok: sameBytes, known: [] },
+  "bytes to ProtoJSON and back": { samples: valid, input: hexInput, chain: [["decode", { outputFormat: "protojson" }], ["encode", { inputConversion: "protojson" }]], ok: sameBytes, known: NEGATIVE_ZERO },
   "invalid ProtoJSON is refused": { samples: samples.invalidJson, input: textInput, chain: [["encode", { inputConversion: "protojson" }]], ok: refused, known: [] },
   "invalid Text Format is refused": { samples: samples.invalidText, input: textInput, chain: [["encode", { inputConversion: "textformat" }]], ok: refused, known: [] },
   "invalid bytes are refused": { samples: samples.invalidBytes, input: hexInput, chain: [["decode", {}]], ok: refused, known: [] },
@@ -142,7 +157,7 @@ describe("official protobuf samples", () => {
     await nr?.stop();
   });
 
-  Object.entries(routes).forEach(([title, { samples: list, ok, known }], index) => {
+  Object.entries(routes).forEach(([title, { samples: list, ok, known, close = () => true }], index) => {
     it(`${title}: ${list.length} samples`, async () => {
       const start = nr.mark();
       const results = new Map();
@@ -155,7 +170,7 @@ describe("official protobuf samples", () => {
         return results.size === list.length;
       }, { after: start });
       const different = list.filter((sample, number) => !ok(sample, results.get(number)));
-      const unexpected = different.filter((sample) => !known.includes(short(sample)));
+      const unexpected = different.filter((sample) => !known.includes(short(sample)) || !close(sample, results.get(list.indexOf(sample))));
       assert.deepEqual(unexpected.map((s) => ({ url: SUITE + s.source, sample: s, result: results.get(list.indexOf(s)) })), []);
       assert.deepEqual(different.map(short).sort(), [...known].sort(), "a known difference is gone: remove it from the list");
     });

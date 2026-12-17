@@ -68,11 +68,12 @@ The help tab of each node in the editor describes every option. This table shows
 | Use a different message type for one message | encode, decode | Set `msg.protobufType`. It replaces **Type**. |
 | Send many messages in one buffer | encode | Select **Delimited**. Send an array. |
 | Read a buffer with many messages | decode | Select **Delimited**. Select **Delimited output**. |
-| Accept enum names and 64-bit numbers as strings | encode | **Input**: **Convert plain object**. |
-| Read or write ProtoJSON or Text Format | encode, decode | **Input**, or **Output format**. See [Formats](#formats). |
+| Read or write ProtoJSON | encode, decode | **Input** and **Output format**: **ProtoJSON**. This is the default of a new node. |
+| Read or write JavaScript objects of protobuf.js, or Text Format | encode, decode | **Input**, or **Output format**. See [Formats](#formats). |
+| Accept a `Buffer`, and enum names and 64-bit numbers as strings | encode | **Input**: **Convert plain object**. |
 | Handle an invalid payload in a Catch node | encode | **Invalid payload**: **Raise error**. |
-| Get 64-bit numbers that JSON can carry | decode | **Object options**, **Longs**: **String**. This is the default. |
-| Get default values and empty lists in the output | decode | **Object options**: **Defaults**, **Empty arrays**, **Empty objects**. |
+| Get 64-bit numbers as Number or BigInt | decode | **Output format**: **JavaScript object**. **Object options**: **Longs**. |
+| Get default values and empty lists in the output | decode | **Output format**: **JavaScript object**. **Object options**: **Defaults**, **Empty arrays**, **Empty objects**. |
 | Keep `optional_string` instead of `optionalString` | protobuf-file | Select **Keep case**. |
 | Load a changed schema file without a deploy | protobuf-file | Select **Watch file**. This is the default. |
 
@@ -112,9 +113,12 @@ The feature `(pb.enumvalue.json).string` changes the name of an enum value only 
 
 | Format | Encode input | Decode output |
 | --- | --- | --- |
-| JavaScript object | **Strict** or **Convert plain object** | **JavaScript object** (default) |
-| [ProtoJSON](https://protobuf.dev/programming-guides/json/) | A JSON value or JSON text | A JSON value, in most cases an object. 64-bit numbers and bytes are strings. |
+| [ProtoJSON](https://protobuf.dev/programming-guides/json/) (default of a new node) | A JSON value or JSON text | A JSON value, in most cases an object. 64-bit numbers and bytes are strings. |
+| JavaScript object | **Strict** or **Convert plain object** | The object of protobuf.js, with the object options |
 | [Text Format](https://protobuf.dev/reference/protobuf/textformat-spec/) | A string | A string |
+
+A flow from version 2 does not name a format. Its nodes keep **Strict** and **JavaScript object**.
+
 
 - Write a 64-bit integer above 2^53 as a string in ProtoJSON. A number loses its low digits, also inside JSON text.
 - If **Type** is a Google type that ProtoJSON writes as a string, such as `google.protobuf.Timestamp`, a string payload is the value and not JSON text.
@@ -133,7 +137,8 @@ Proto3 does not send a field that has its default value (`false`, `0`, `""`). Af
 - An inline schema cannot use `import`.
 - A descriptor file cannot be mixed with other paths. The package does not write descriptors.
 - protobuf.js writes a field name in Text Format in snake case. If the name in the schema is not in snake case, such as `fieldName7`, the output has `field_name7`.
-- ProtoJSON output drops a negative zero of a proto3 field. The ProtoJSON name of a proto2 group is in camel case, and not in lower case as in `protoc`.
+- ProtoJSON input and output drop a negative zero of a proto3 field. The ProtoJSON name of a proto2 group is in camel case. `protoc` writes lower case, and ProtoJSON input here refuses that name if the group has many words.
+- Encode writes the entries of a map in the order of the input. `protoc` can sort them. The bytes are then different, but the message is the same.
 - These protobuf.js issues are open. Each one has a link:
   - [#2452](https://github.com/protobufjs/protobuf.js/issues/2452): With no `package`, an unqualified nested type name can resolve to a top-level type with the same name. Add a `package`, or write `Outer.Inner`.
   - [#2461](https://github.com/protobufjs/protobuf.js/issues/2461): A 64-bit default above 2^53 loses its low bits.

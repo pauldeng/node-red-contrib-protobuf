@@ -19,8 +19,9 @@
             delimited: {
                 value: false
             },
+            // For a new node. A flow of version 2 has no value, and then the node uses "strict".
             inputConversion: {
-                value: "strict"
+                value: "protojson"
             },
             inputBytesType: {
                 value: "String"
@@ -162,9 +163,9 @@ Guide: [Streaming multiple messages](https://protobuf.dev/programming-guides/tec
 
 The setting decides how the node reads `msg.payload`.
 
-- **Strict**: The node checks the object as it is. A string for an enum or a 64-bit number is invalid. A string for a bytes field must be base64 or base64url. Both forms work, with or without padding.
+- **Strict**: The node checks the object as it is. A node from a flow of version 2 uses this value if it has no other. A string for an enum or a 64-bit number is invalid. A string for a bytes field must be base64 or base64url. Both forms work, with or without padding.
 - **Convert plain object**: protobuf.js converts the object first. Enum names and strings for 64-bit numbers then become valid. Base64 text is also valid. For example, `{ "repeatedNestedEnum": ["FOO", "BAR", "BAZ"] }`, `{ "optionalInt64": "9223372036854775807" }`, and `{ "optionalBytes": "AQI=" }` are valid for the official proto3 test schema.
-- **ProtoJSON**: The payload follows the ProtoJSON rules. Write a 64-bit number above 2^53 as a string, such as `"9223372036854775807"`, also in JSON text. Without quotation marks it loses its low digits. Guide: [ProtoJSON format](https://protobuf.dev/programming-guides/json/).
+- **ProtoJSON**: The default for a new node. The payload follows the ProtoJSON rules of Google. A bytes value is base64 text. For a `Buffer` in the payload, use **Strict** or **Convert plain object**. Write a 64-bit number above 2^53 as a string, such as `"9223372036854775807"`, also in JSON text. Without quotation marks it loses its low digits. Guide: [ProtoJSON format](https://protobuf.dev/programming-guides/json/).
 - **Text Format**: The payload is a string, for example `optional_int64: 9223372036854775807`. Write a 64-bit number without quotation marks. Write a bytes value as a quoted byte string, such as `optional_bytes: "\001\002"`. It is not base64. Guide: [Text Format specification](https://protobuf.dev/reference/protobuf/textformat-spec/).
 
 For ProtoJSON, a string payload is JSON text. The exceptions are the Google types that ProtoJSON writes as a string: `Timestamp`, `Duration`, `FieldMask`, `Value`, `StringValue`, `BytesValue`, `Int64Value`, `UInt64Value`, `FloatValue`, and `DoubleValue`. If **Type** is one of these, the string is the value itself. Thus this node accepts the ProtoJSON output of the decode node. To send JSON text for one of these types, put a JSON node before this node.

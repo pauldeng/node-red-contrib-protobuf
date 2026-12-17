@@ -30,7 +30,7 @@ For flows that match one of these cases. Each case gave wrong data or a differen
 
 ### Added
 
-- ProtoJSON and Text Format. **Encode** has two more values in **Input**. **Decode** has the new list **Output format** with the values JavaScript object (default), ProtoJSON, and Text Format. The field `outputFormat` is new. A flow saved without it keeps the object output.
+- ProtoJSON and Text Format. **Encode** has two more values in **Input**. **Decode** has the new list **Output format** with the values JavaScript object, ProtoJSON, and Text Format. A new node starts with ProtoJSON in both lists, because it gives the same results as the official tools. The nodes of a saved flow keep Strict and JavaScript object. The field `outputFormat` is new. A flow saved without it keeps the object output.
 - Binary descriptor files. **Proto path** accepts one `.binpb`, `.desc`, or `.protoset` file. **Validate**, **Watch file**, and **Keep case** work as for a `.proto` file.
 - Protobuf Edition 2026. The examples `09 edition 2026 round trip` and `10 protojson and text format` show the new features.
 - **Type** suggests the message types of the selected schema in encode and decode. Free text still works.

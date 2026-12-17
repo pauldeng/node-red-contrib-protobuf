@@ -16,7 +16,8 @@
             decodeObjects: { value: false },
             decodeOneofs: { value: false },
             decodeJson: { value: false },
-            outputFormat: { value: "object" },
+            // For a new node. A flow of version 2 has no value, and then the node uses "object".
+            outputFormat: { value: "protojson" },
         },
         inputs: 1,
         outputs: 1,
@@ -219,8 +220,8 @@ Guide: [Streaming multiple messages](https://protobuf.dev/programming-guides/tec
 
 ### Output format
 
-- **JavaScript object**: The default. The object options below apply.
-- **ProtoJSON**: A JSON value that follows the ProtoJSON rules. It is an object for most messages. A 64-bit number and a bytes value are strings. A well-known type can give another value: a Timestamp gives a string, and a BoolValue gives `true` or `false`. Examples: `{ "optionalInt64": "9223372036854775807" }` and `{ "optionalBytes": "AQI=" }`. Guide: [ProtoJSON format](https://protobuf.dev/programming-guides/json/).
+- **JavaScript object**: The form of protobuf.js. The object options below apply. A node from a flow of version 2 uses this value.
+- **ProtoJSON**: The default for a new node. A JSON value that follows the ProtoJSON rules of Google. It is an object for most messages. A 64-bit number and a bytes value are strings. A well-known type can give another value: a Timestamp gives a string, and a BoolValue gives `true` or `false`. Examples: `{ "optionalInt64": "9223372036854775807" }` and `{ "optionalBytes": "AQI=" }`. Guide: [ProtoJSON format](https://protobuf.dev/programming-guides/json/).
 - **Text Format**: A string, for example `optional_int64: 9223372036854775807`. Guide: [Text Format specification](https://protobuf.dev/reference/protobuf/textformat-spec/).
 
 With ProtoJSON or Text Format, the object options do not apply. The dialog hides them and keeps their values. A missing required field is an error, and the node sends nothing.

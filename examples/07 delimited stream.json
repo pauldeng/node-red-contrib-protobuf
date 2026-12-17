@@ -13,8 +13,16 @@
         "type": "inject",
         "name": "send three samples",
         "props": [
-            { "p": "payload", "v": "[{\"optionalString\":\"Hello, World!\"},{\"repeatedString\":[\"Hello\",\"world\"]},{\"repeatedNestedMessage\":[{\"a\":1234},{\"a\":5678}]}]", "vt": "json" },
-            { "p": "topic", "v": "", "vt": "str" }
+            {
+                "p": "payload",
+                "v": "[{\"optionalString\":\"Hello, World!\"},{\"repeatedString\":[\"Hello\",\"world\"]},{\"repeatedNestedMessage\":[{\"a\":1234},{\"a\":5678}]}]",
+                "vt": "json"
+            },
+            {
+                "p": "topic",
+                "v": "",
+                "vt": "str"
+            }
         ],
         "repeat": "",
         "crontab": "",
@@ -23,7 +31,11 @@
         "topic": "",
         "x": 220,
         "y": 140,
-        "wires": [["delimited-stream-encode"]]
+        "wires": [
+            [
+                "delimited-stream-encode"
+            ]
+        ]
     },
     {
         "id": "delimited-stream-encode",
@@ -34,7 +46,12 @@
         "delimited": true,
         "x": 460,
         "y": 140,
-        "wires": [["delimited-stream-decode"]]
+        "wires": [
+            [
+                "delimited-stream-decode"
+            ]
+        ],
+        "inputConversion": "protojson"
     },
     {
         "id": "delimited-stream-decode",
@@ -46,7 +63,12 @@
         "delimitedOutput": "messages",
         "x": 650,
         "y": 140,
-        "wires": [["delimited-stream-debug"]]
+        "wires": [
+            [
+                "delimited-stream-debug"
+            ]
+        ],
+        "outputFormat": "protojson"
     },
     {
         "id": "delimited-stream-debug",

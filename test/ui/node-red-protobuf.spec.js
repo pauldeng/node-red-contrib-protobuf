@@ -238,6 +238,7 @@ test('Node-RED editor dialogs expose modern protobuf configuration UI', async ({
                     outputLabel: decode.outputLabels,
                     delimitedDefault: decode.defaults.delimited && decode.defaults.delimited.value,
                     delimitedOutputDefault: decode.defaults.delimitedOutput && decode.defaults.delimitedOutput.value,
+                    outputFormatDefault: decode.defaults.outputFormat && decode.defaults.outputFormat.value,
                     enumsTypeDefault: decode.defaults.enumsType && decode.defaults.enumsType.value,
                     longsTypeDefault: decode.defaults.longsType && decode.defaults.longsType.value,
                     bytesTypeDefault: decode.defaults.bytesType && decode.defaults.bytesType.value,
@@ -279,11 +280,12 @@ test('Node-RED editor dialogs expose modern protobuf configuration UI', async ({
         expect(definitions.protofile.sourceTypeDefault).toBe('file');
         expect(definitions.protofile.hasProtocontentDefault).toBe(true);
         expect(definitions.encode.delimitedDefault).toBe(false);
-        expect(definitions.encode.inputConversionDefault).toBe('strict');
+        expect(definitions.encode.inputConversionDefault).toBe('protojson');
         expect(definitions.encode.inputBytesTypeDefault).toBe('String');
         expect(definitions.encode.validationFailureDefault).toBe('warn');
         expect(definitions.decode.delimitedDefault).toBe(false);
         expect(definitions.decode.delimitedOutputDefault).toBe('messages');
+        expect(definitions.decode.outputFormatDefault).toBe('protojson');
         expect(definitions.decode.enumsTypeDefault).toBe('String');
         expect(definitions.decode.longsTypeDefault).toBe('String');
         expect(definitions.decode.bytesTypeDefault).toBe('String');

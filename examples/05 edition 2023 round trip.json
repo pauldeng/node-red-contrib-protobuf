@@ -13,8 +13,16 @@
         "type": "inject",
         "name": "send ValidDelimitedField.GroupLike",
         "props": [
-            { "p": "payload", "v": "{\"groupliketype\":{\"groupInt32\":99}}", "vt": "json" },
-            { "p": "topic", "v": "", "vt": "str" }
+            {
+                "p": "payload",
+                "v": "{\"groupliketype\":{\"groupInt32\":99}}",
+                "vt": "json"
+            },
+            {
+                "p": "topic",
+                "v": "",
+                "vt": "str"
+            }
         ],
         "repeat": "",
         "crontab": "",
@@ -23,7 +31,11 @@
         "topic": "",
         "x": 220,
         "y": 140,
-        "wires": [["edition2023-trip-encode"]]
+        "wires": [
+            [
+                "edition2023-trip-encode"
+            ]
+        ]
     },
     {
         "id": "edition2023-trip-encode",
@@ -33,7 +45,12 @@
         "protoType": "protobuf_test_messages.editions.TestAllTypesEdition2023",
         "x": 460,
         "y": 140,
-        "wires": [["edition2023-trip-decode"]]
+        "wires": [
+            [
+                "edition2023-trip-decode"
+            ]
+        ],
+        "inputConversion": "protojson"
     },
     {
         "id": "edition2023-trip-decode",
@@ -43,7 +60,12 @@
         "protoType": "protobuf_test_messages.editions.TestAllTypesEdition2023",
         "x": 650,
         "y": 140,
-        "wires": [["edition2023-trip-debug"]]
+        "wires": [
+            [
+                "edition2023-trip-debug"
+            ]
+        ],
+        "outputFormat": "protojson"
     },
     {
         "id": "edition2023-trip-debug",

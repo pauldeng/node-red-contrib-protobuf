@@ -6,6 +6,7 @@ const { startNodeRed } = require('../helpers/node-red.js');
 const ASSETS = path.join(__dirname, '..', 'assets');
 const TEST_PROTO = path.join(ASSETS, 'test.proto');
 const PROTO2 = path.join(ASSETS, 'proto2.proto');
+const SAMPLES = JSON.parse(fs.readFileSync(path.join(ASSETS, 'protobuf-conformance', 'cases.json'), 'utf8'));
 const RESULT = '#node-config-protobuf-validate-result';
 
 const inject = (id, payload, wires, y) => ({ id, type: 'inject', z: 'tab', name: id, props: [{ p: 'payload', v: JSON.stringify(payload), vt: 'json' }], repeat: '', crontab: '', once: false, onceDelay: 0, x: 100, y, wires: [wires] });
@@ -100,6 +101,85 @@ test('a new encode node: pick a schema, pick a suggested type, deploy, and read 
         await deploy(page);
         await click(page, 'go');
         await expect(page.locator('.red-ui-debug-msg')).toContainText('test: "from a new node"');
+    }
+    finally {
+        await nr.stop();
+    }
+});
+
+// New nodes must convert as the official tools do, with no option changed. Each sample has its line in the
+// field `source` of test/assets/protobuf-conformance/cases.json, with the results of protoc and of Google's library:
+// https://github.com/protocolbuffers/protobuf/blob/v37.0/conformance/binary_json_conformance_suite.cc
+test('new encode and decode nodes give the official results with their default settings', async ({ page }) => {
+    const type = 'protobuf_test_messages.proto3.TestAllTypesProto3';
+    const samples = ['TimestampMaxValue', 'Int64FieldMaxValue', 'EnumField', 'OptionalWrapperTypesWithNonDefaultValue', 'BytesField']
+        .map((name) => SAMPLES.json.find((sample) => sample.name === name && sample.type === type));
+    const nr = await start(page, [
+        { id: 'tab', type: 'tab', label: 'defaults' },
+        { id: 'pf', type: 'protobuf-file', name: 'official', protopath: path.join(ASSETS, '..', '..', 'examples', 'protos', 'test_messages_proto3.proto'), watchFile: false },
+        inject('go', samples.map((sample) => sample.json), ['split'], 60),
+        { id: 'split', type: 'function', z: 'tab', func: 'return [msg.payload.map((payload) => ({ payload }))];', outputs: 1, x: 300, y: 60, wires: [[]] },
+        ...['bytes', 'out'].map((id) => ({ ...debug(id, 'true', 60), targetType: 'full' })),
+    ]);
+    try {
+        for (const [kind, y] of [['encode', 250], ['decode', 350]]) {
+            await page.locator(`.red-ui-palette-node[data-palette-type="${kind}"]`).dragTo(page.locator('#red-ui-workspace-chart'), { targetPosition: { x: 300, y } });
+            await page.locator('.red-ui-flow-node-group, .red-ui-flow-node').filter({ hasText: kind }).last().dblclick();
+            await expect(page.locator('#dialog-form')).toBeVisible();
+            await page.locator('#node-input-protofile').selectOption({ label: 'official' });
+            await page.locator('#node-input-protoType').fill(type);
+            await save(page);
+        }
+        await page.evaluate(() => {
+            const { nodes } = globalThis.RED;
+            const made = {};
+            nodes.eachNode((node) => { made[node.type] = node; });
+            for (const [source, target] of [[nodes.node('split'), made.encode], [made.encode, made.decode], [made.encode, nodes.node('bytes')], [made.decode, nodes.node('out')]]) {
+                nodes.addLink({ source, sourcePort: 0, target });
+            }
+            nodes.dirty(true);
+        });
+        await deploy(page);
+        const mark = nr.mark();
+        const got = { bytes: [], out: [] };
+        await nr.inject('go');
+        await nr.waitFor('debug', (d) => {
+            got[d.id]?.push(d.msg.payload);
+            return got.bytes.length === samples.length && got.out.length === samples.length;
+        }, { after: mark });
+        expect(got.bytes.map((bytes) => Buffer.from(bytes.data).toString('hex'))).toEqual(samples.map((sample) => sample.hex));
+        expect(got.out).toEqual(samples.map((sample) => sample.json));
+    }
+    finally {
+        await nr.stop();
+    }
+});
+
+test('a flow of version 2 does not get the default format of a new node', async ({ page }) => {
+    const nr = await start(page, [
+        { id: 'tab', type: 'tab', label: 'old' },
+        { id: 'pf', type: 'protobuf-file', protopath: TEST_PROTO, watchFile: false },
+        ...['open', 'closed'].flatMap((key, index) => [
+            { id: `${key}-enc`, type: 'encode', z: 'tab', protofile: 'pf', protoType: 'TestType', x: 300, y: 60 + index * 60, wires: [[]] },
+            { id: `${key}-dec`, type: 'decode', z: 'tab', protofile: 'pf', protoType: 'TestType', x: 500, y: 60 + index * 60, wires: [[]] },
+        ]),
+    ]);
+    try {
+        await edit(page, 'open-enc');
+        await expect(page.locator('#node-input-inputConversion')).toHaveValue('strict');
+        await save(page);
+        await edit(page, 'open-dec');
+        await expect(page.locator('#node-input-outputFormat')).toHaveValue('object');
+        await save(page);
+        await page.evaluate(() => globalThis.RED.nodes.dirty(true));
+        await deploy(page);
+        const flow = await nr.api('GET', '/flows');
+        const saved = (id) => (flow.flows ?? flow).find((node) => node.id === id);
+        expect(saved('open-enc').inputConversion).toBe('strict');
+        expect(saved('open-dec').outputFormat).toBe('object');
+        // A value here would change what the node does.
+        expect(saved('closed-enc').inputConversion).toBeUndefined();
+        expect(saved('closed-dec').outputFormat).toBeUndefined();
     }
     finally {
         await nr.stop();

@@ -13,8 +13,16 @@
         "type": "inject",
         "name": "trigger",
         "props": [
-            { "p": "payload", "v": "", "vt": "date" },
-            { "p": "topic", "v": "", "vt": "str" }
+            {
+                "p": "payload",
+                "v": "",
+                "vt": "date"
+            },
+            {
+                "p": "topic",
+                "v": "",
+                "vt": "str"
+            }
         ],
         "repeat": "",
         "crontab": "",
@@ -23,7 +31,11 @@
         "topic": "",
         "x": 150,
         "y": 140,
-        "wires": [["decode-basics-bytes"]]
+        "wires": [
+            [
+                "decode-basics-bytes"
+            ]
+        ]
     },
     {
         "id": "decode-basics-bytes",
@@ -38,7 +50,11 @@
         "libs": [],
         "x": 360,
         "y": 140,
-        "wires": [["decode-basics-decode"]]
+        "wires": [
+            [
+                "decode-basics-decode"
+            ]
+        ]
     },
     {
         "id": "decode-basics-decode",
@@ -48,7 +64,12 @@
         "protoType": "protobuf_test_messages.proto3.TestAllTypesProto3",
         "x": 580,
         "y": 140,
-        "wires": [["decode-basics-debug"]]
+        "wires": [
+            [
+                "decode-basics-debug"
+            ]
+        ],
+        "outputFormat": "protojson"
     },
     {
         "id": "decode-basics-debug",
