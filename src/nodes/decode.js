@@ -71,66 +71,83 @@ function convertBytesToBase64Url (messageType, object) {
     return object;
 }
 
-// A few bytes can make a large object: an empty sub-message has 2 bytes. This is the number of objects
-// and 64-bit values that one payload can make. A large payload can make one for each 16 bytes.
-const MAX_OBJECTS = 1000000;
-const MIN_BYTES_PER_OBJECT = 16;
+// A few bytes can make a large object: an empty sub-message has 2 bytes, but protobuf.js makes a list or
+// a map for each of its repeated and map fields. This is the number of items that one payload can make:
+// messages, lists, maps, strings, bytes values, and 64-bit values. A large payload can make one for each
+// 16 bytes.
+const MAX_ITEMS = 1000000;
+const MIN_BYTES_PER_ITEM = 16;
 class HostileBufferError extends Error {}
 
-// protobuf.js makes a reader for the payload, for each frame, and for the value of each Any. Count in
-// all of them, only while this node decodes one payload.
-function withObjectLimit (byteLength, convert) {
-    const { Reader } = protobufjs;
-    const { create } = Reader;
-    const limit = Math.max(MAX_OBJECTS, byteLength / MIN_BYTES_PER_OBJECT);
-    let objects = 0;
-    const count = () => {
-        objects++;
-        if (objects > limit) {
-            throw new HostileBufferError(`Buffer dropped: ${byteLength} bytes make more than ${Math.floor(limit)} objects. To decode it, clear "Drop hostile buffers".`);
-        }
-    };
-    const guard = {
-        tag () {
-            const tag = Reader.prototype.tag.call(this);
-            // Wire types 2 and 3: a message, a map entry, a string, bytes, a packed list, or a group.
-            if ((tag & 7) === 2 || (tag & 7) === 3) {
-                count();
-            }
-            return tag;
-        }
-    };
-    for (const name of ['int64', 'uint64', 'sint64', 'fixed64', 'sfixed64']) {
-        guard[name] = function () {
-            count();
-            return Reader.prototype[name].call(this);
-        };
+// The payload that a node decodes now: { byteLength, limit, items }. Undefined: do not count.
+let budget;
+function count (items) {
+    if (budget && (budget.items += items) > budget.limit) {
+        throw new HostileBufferError(`Buffer dropped: ${budget.byteLength} bytes make more than ${budget.limit} items. To decode it, clear "Drop hostile buffers".`);
     }
-    Reader.create = (buffer) => {
-        count();
-        return Object.assign(create(buffer), guard);
-    };
+}
+const createBudget = (byteLength = 0) => ({ byteLength, limit: Math.floor(Math.max(MAX_ITEMS, byteLength / MIN_BYTES_PER_ITEM)), items: 0 });
+
+// Make the messages of a schema count themselves. protobuf.js makes a constructor when it needs it.
+const countedRoots = new WeakSet();
+function countMessages (root) {
+    if (countedRoots.has(root)) {
+        return;
+    }
+    countedRoots.add(root);
+    (function visit (namespace) {
+        for (const type of namespace.nestedArray || []) {
+            if (type instanceof protobufjs.Type) {
+                // Code that exists already has the old constructor. protobuf.js makes it again.
+                for (const name of ['encode', 'decode', 'verify', 'fromObject', 'toObject']) {
+                    delete type[name];
+                }
+                Object.defineProperty(type, 'ctor', {
+                    configurable: true,
+                    get () {
+                        const Message = protobufjs.Type.generateConstructor(this)();
+                        const items = 1 + this.fieldsArray.filter((field) => field.map || field.repeated).length;
+                        delete this.ctor;
+                        this.ctor = function (properties) {
+                            count(items);
+                            Message.call(this, properties);
+                        };
+                        return this.ctor;
+                    }
+                });
+            }
+            visit(type);
+        }
+    })(root);
+}
+
+const countedReads = Object.fromEntries(['string', 'stringVerify', 'bytes', 'int64', 'uint64', 'sint64', 'fixed64', 'sfixed64'].map((name) => [name, function () {
+    count(1);
+    return Object.getPrototypeOf(this)[name].call(this);
+}]));
+// The first call replaces Reader.create, so make it before convertPayload() keeps the function.
+protobufjs.Reader.create(Buffer.alloc(0));
+
+// Two changes to protobuf.js, only while this node converts one message. No other code runs in that time.
+// - protobuf.js stores a 64-bit map key as 8 raw characters. If these are 8 digits, it later takes them
+//   for the number itself, so that two keys can become one. Store the number.
+// - Count what each reader makes. The value of an Any has its own reader.
+function convertPayload (payloadBudget, convert) {
+    const { Reader, util } = protobufjs;
+    const { create } = Reader;
+    const { longToHash } = util;
+    util.longToHash = String;
+    budget = payloadBudget;
+    if (budget) {
+        Reader.create = (buffer) => Object.assign(create(buffer), countedReads);
+    }
     try {
         return convert();
     }
     finally {
         Reader.create = create;
-    }
-}
-// The first call replaces Reader.create, so make it before withObjectLimit() keeps the function.
-protobufjs.Reader.create(Buffer.alloc(0));
-
-// protobuf.js stores a 64-bit map key as 8 raw characters. If these are 8 digits, it later takes them
-// for the number itself, so that two keys can become one. Store the number, only while this node decodes.
-function withDecimalKeys (convert) {
-    const { util } = protobufjs;
-    const { longToHash } = util;
-    util.longToHash = String;
-    try {
-        return convert();
-    }
-    finally {
         util.longToHash = longToHash;
+        budget = undefined;
     }
 }
 
@@ -194,10 +211,14 @@ module.exports = function (RED) {
 
             const decoded = [];
             let incomplete = false;
-            const decodePayload = () => {
+            const payloadBudget = node.dropHostile ? createBudget(msg.payload?.length) : undefined;
+            if (payloadBudget) {
+                countMessages(messageType.root);
+            }
+            try {
                 for (const bytes of node.delimited ? readFrames(msg.payload) : [msg.payload]) {
                     try {
-                        decoded.push(withDecimalKeys(() => decodeToObject(messageType, messageType.decode(bytes), node)));
+                        decoded.push(convertPayload(payloadBudget, () => decodeToObject(messageType, messageType.decode(bytes), node)));
                     }
                     catch (exception) {
                         if (!(exception instanceof protobufjs.util.ProtocolError) || !forwardsIncomplete(exception, messageType)) {
@@ -206,16 +227,8 @@ module.exports = function (RED) {
                         node.warn('Received message contains empty fields. Incomplete message will be forwarded.');
                         setStatus({fill: 'yellow', shape: 'dot', text: 'Message incomplete'});
                         incomplete = true;
-                        decoded.push(withDecimalKeys(() => decodeToObject(messageType, exception.instance, node)));
+                        decoded.push(convertPayload(payloadBudget, () => decodeToObject(messageType, exception.instance, node)));
                     }
-                }
-            };
-            try {
-                if (node.dropHostile) {
-                    withObjectLimit(msg.payload?.length ?? 0, decodePayload);
-                }
-                else {
-                    decodePayload();
                 }
             }
             catch (exception) {

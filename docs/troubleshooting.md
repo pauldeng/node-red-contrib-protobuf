@@ -56,9 +56,9 @@ Plain proto3 does not send a field that has its default value (`false`, `0`, `""
 
 **Longs** `String` is exact and safe for JSON. `Number` loses precision above 2^53. `BigInt` is exact, but `JSON.stringify` fails on it.
 
-## The error is "Buffer dropped: ... bytes make more than ... objects"
+## The error is "Buffer dropped: ... bytes make more than ... items"
 
-The payload makes very many objects for its size, as a hostile buffer does. If you trust the sender, clear **Drop hostile buffers** in the decode node. Or send the data in more than one message.
+The payload makes very many messages, lists, and values for its size, as a hostile buffer does. If you trust the sender, clear **Drop hostile buffers** in the decode node. Or send the data in more than one message.
 
 ## Node-RED stops or uses much memory on decode
 

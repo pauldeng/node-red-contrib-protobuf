@@ -235,7 +235,7 @@ With ProtoJSON or Text Format, the object options do not apply. The dialog hides
 
 ### Protection
 
-**Drop hostile buffers** is on by default. A small buffer can make a very large object: an empty sub-message has only 2 bytes. A buffer of 20 MB can use all memory and stop Node-RED. With this option, the node counts the objects and the 64-bit values while it decodes. If one payload makes more than 1,000,000, the node stops, reports an error, and sends nothing. A Catch node can handle the error. A payload larger than 16 MB can make one object for each 16 bytes.
+**Drop hostile buffers** is on by default. A small buffer can make a very large object: an empty sub-message has only 2 bytes, but protobuf.js makes a list or a map for each of its repeated and map fields. Such a buffer can use all memory and stop Node-RED. With this option, the node counts these items while it decodes: messages, lists, maps, strings, bytes values, and 64-bit values. If one payload makes more than 1,000,000 items, the node stops, reports an error, and sends nothing. A Catch node can handle the error. A payload larger than 16 MB can make one item for each 16 bytes.
 
 Clear the option only if you trust the sender and have real messages above the limit. The limit does not count the values that **Defaults**, **Empty arrays**, and **Empty objects** add. For the size of a payload, see [Untrusted input](https://github.com/pauldeng/node-red-contrib-protobuf#untrusted-input).
 

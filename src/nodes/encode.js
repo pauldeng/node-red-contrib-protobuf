@@ -50,7 +50,10 @@ function hasUntypedAny (type, value) {
         return hasUntypedAny(inner, inner === type ? value.value : value);
     }
     return canContainAny(type) && Object.entries(value).some(([key, item]) => {
-        const field = type.fieldsArray.find(({ name, jsonName, protoName }) => [name, jsonName, protoName].includes(key));
+        const field = type.fieldsArray.find(({ name, jsonName, protoName, declaringField }) => declaringField
+            // ProtoJSON writes the name of an extension as "[package.name]".
+            ? key === `[${declaringField.fullName.slice(1).replace(/[^.]+$/, (last) => declaringField.protoName || last)}]`
+            : [name, jsonName, protoName].includes(key));
         if (!item || !(field?.resolvedType instanceof protobufjs.Type)) {
             return false;
         }

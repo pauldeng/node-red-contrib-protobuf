@@ -19,7 +19,9 @@ const anyHead = (length) => hex(protobuf.Writer.create().uint32(10).string(`type
 
 const MANY = 1_100_000;
 const SMALL = 100_000;
-const DROPPED = /^Error: Buffer dropped: \d+ bytes make more than 1000000 objects\. To decode it, clear "Drop hostile buffers"\.$/;
+// An empty message of the official type has 85 lists and maps. It takes 100 times fewer of them.
+const LARGE_TYPE = { many: 20_000, small: 5_000 };
+const DROPPED = /^Error: Buffer dropped: \d+ bytes make more than 1000000 items\. To decode it, clear "Drop hostile buffers"\.$/;
 // head, then `unit` count times. size: how many items a decoded payload has.
 const cases = {
   "empty messages, ProtoJSON": { unit: EMPTY_MESSAGE, config: { outputFormat: "protojson" } },
@@ -27,7 +29,8 @@ const cases = {
   "empty messages, Text Format": { unit: EMPTY_MESSAGE, config: { outputFormat: "textformat" } },
   "empty strings": { unit: hex(field("repeatedString").uint32(0)), config: { outputFormat: "protojson" } },
   "64-bit numbers in a packed list": { head: (n) => list("repeatedInt64", n), unit: "01", config: { outputFormat: "protojson" } },
-  "empty frames": { unit: "00", config: { outputFormat: "protojson", delimited: true, delimitedOutput: "array" } },
+  "empty messages of a large type": { ...LARGE_TYPE, unit: hex(field("repeatedNestedMessage").uint32(2).uint32(18).uint32(0)), config: { outputFormat: "protojson" } },
+  "empty frames": { ...LARGE_TYPE, unit: "00", config: { outputFormat: "protojson", delimited: true, delimitedOutput: "array" } },
   "empty messages inside an Any": { head: (n) => list("optionalAny", (n * EMPTY_MESSAGE.length) / 2, anyHead((n * EMPTY_MESSAGE.length) / 2)), unit: EMPTY_MESSAGE, config: { outputFormat: "protojson" } },
 };
 
@@ -46,10 +49,12 @@ describe("hostile buffers", () => {
       { id: "tab", type: "tab", label: "hostile" },
       { id: "pf", type: "protobuf-file", protopath: PROTO, watchFile: false },
       ...Object.values(cases).flatMap((c, index) => [
-        ...chain(`many${index}`, c, MANY),
-        ...chain(`small${index}`, c, SMALL),
-        ...chain(`off${index}`, { ...c, config: { ...c.config, dropHostile: false } }, MANY),
+        ...chain(`many${index}`, c, c.many ?? MANY),
+        ...chain(`small${index}`, c, c.small ?? SMALL),
+        ...chain(`off${index}`, { ...c, config: { ...c.config, dropHostile: false } }, c.many ?? MANY),
       ]),
+      // The sender has a newer schema. protobuf.js skips field 10000, so this costs no memory.
+      ...chain("unknown", { unit: "82f10400", config: { outputFormat: "protojson" } }, MANY),
       { id: "errors", type: "catch", z: "tab", scope: null, uncaught: false, wires: [["out"]] },
       { id: "out", type: "debug", z: "tab", active: true, tosidebar: true, complete: "$string(error ? error.message : payload)", targetType: "jsonata", wires: [] },
     ]);
@@ -63,6 +68,9 @@ describe("hostile buffers", () => {
     await nr.inject(`${id}-in`);
     return (await nr.waitFor("debug", (d) => d.id === "out", { after: start })).data.msg;
   };
+  test("fields that are not in the schema do not count", async () => {
+    assert.equal(await run("unknown"), "decoded");
+  });
   Object.keys(cases).forEach((name, index) => {
     test(`${name}: dropped above the limit, decoded below it, decoded with the option off`, async () => {
       const start = nr.mark();

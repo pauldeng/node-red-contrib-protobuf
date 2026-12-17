@@ -14,7 +14,8 @@ const PROTO =
   'syntax = "proto2";\nimport "google/protobuf/timestamp.proto";\nimport "google/protobuf/any.proto";\n' +
   'enum C { A = 0; B = 1 [(pb.enumvalue.json).string = "beta"]; }\n' +
   "message M { required string n = 1; optional int64 big = 2; optional bytes b = 3; optional C c = 4;" +
-  " optional google.protobuf.Timestamp t = 5; optional google.protobuf.Any a = 6; optional M child = 7; repeated string tags = 8; }\n";
+  " optional google.protobuf.Timestamp t = 5; optional google.protobuf.Any a = 6; optional M child = 7; repeated string tags = 8; extensions 100 to 199; }\n" +
+  "extend M { optional google.protobuf.Any extra_any = 100; }\n";
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nr-protobuf-formats-"));
 const protoPath = path.join(dir, "m.proto");
 fs.writeFileSync(protoPath, PROTO);
@@ -129,6 +130,7 @@ bad("pj-any-no-type-text", "protojson", str('{"n":"x","a":{"n":"y"}}'), NO_TYPE)
 bad("pj-any-no-type-nested", "protojson", json({ n: "x", child: { n: "z", a: { n: "y" } } }), NO_TYPE);
 bad("pj-any-no-type-in-any", "protojson", json({ n: "x", a: { "@type": "type.googleapis.com/M", n: "y", a: { n: "y" } } }), NO_TYPE);
 bad("pj-any-no-type-in-any-value", "protojson", json({ n: "x", a: { "@type": "type.googleapis.com/google.protobuf.Any", value: { n: "y" } } }), NO_TYPE);
+bad("pj-any-no-type-extension", "protojson", json({ n: "x", "[extra_any]": { n: "y" } }), NO_TYPE);
 add({ id: "pj-any-empty", node: "encode", config: { inputConversion: "protojson" }, payload: json({ n: "x", a: {} }), out: [hex(encoded({ n: "x", a: {} }))], status: OK });
 bad("pj-bad-json", "protojson", str("{bad"), "Expected property name or '}' in JSON at position 1 (line 1 column 2)");
 bad("pj-number", "protojson", { vt: "num", v: "5" }, ".M: expected object: 5");
