@@ -33,7 +33,7 @@ The node writes a warning, the status is **Message type not found**, and nothing
 
 ## Encode says that the payload is not valid
 
-The text of the warning or error gives the reason, for example `color: enum value expected`.
+The text of the warning or error gives the reason, for example `optionalNestedEnum: enum value expected`.
 
 - **Strict** needs numbers for enums and 64-bit values. Use **Convert plain object** to send names and strings.
 - A missing required field is invalid. Also `null` in a required field.
@@ -43,7 +43,7 @@ The text of the warning or error gives the reason, for example `color: enum valu
 
 ## Decode gives an error
 
-- "Wire format is invalid": the buffer is not a message of this type, or it is cut short.
+- "Wire format is invalid": the buffer is not a message of this type, or it is cut short. The text "truncated message" means that bytes are missing at the end.
 - "Required field is missing...": a required field is absent in a nested message, in a type that contains itself, in ProtoJSON, or in Text Format. In all other cases, a missing top-level field gives a partial message with a warning.
 - A delimited buffer is all or nothing. One bad frame gives one error and no output.
 - "ProtoJSON output failed" or "Text Format output failed": for example, an `Any` message whose type is not in the schema.

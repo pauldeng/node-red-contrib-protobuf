@@ -33,31 +33,31 @@ npm install @pauldeng/node-red-contrib-protobuf
 
 ## First flow
 
-This flow encodes an object and decodes it again.
+This flow encodes an object and decodes it again. The schema is a part of the [official test schema](https://github.com/protocolbuffers/protobuf/blob/v37.0/src/google/protobuf/test_messages_proto3.proto) of protobuf, and the payload is the official sample [`HelloWorld`](https://github.com/protocolbuffers/protobuf/blob/v37.0/conformance/binary_json_conformance_suite.cc#L2481).
 
 1. Add an **inject**, an **encode**, a **decode**, and two **debug** nodes. Wire them: inject to encode, encode to decode, decode to debug. Wire encode also to the second debug node.
-2. Set the inject payload to the JSON value `{"deviceId":"a1","value":21.5,"active":false}`.
+2. Set the inject payload to the JSON value `{"optionalString":"Hello, World!"}`.
 3. Open **encode**. Next to **Schema**, select the **+** button.
 4. In the new node, set **Source** to **Inline definition**. Replace the text in the editor with this schema:
 
    ```proto
    syntax = "proto3";
 
-   message SensorReading {
-     string device_id = 1;
-     double value = 2;
-     optional bool active = 3;
+   package protobuf_test_messages.proto3;
+
+   message TestAllTypesProto3 {
+     string optional_string = 14;
    }
    ```
 
 5. Select **Validate**. The result line shows `1 message type`. Select **Add**.
-6. Set **Type** to `SensorReading`. Select **Done**.
-7. Open **decode**. Select the same **Schema**. Set **Type** to `SensorReading`. Select **Done**.
+6. Set **Type** to `protobuf_test_messages.proto3.TestAllTypesProto3`. Select **Done**.
+7. Open **decode**. Select the same **Schema**. Set **Type** to `protobuf_test_messages.proto3.TestAllTypesProto3`. Select **Done**.
 8. Select **Deploy**. Select the button of the inject node.
 
-The debug sidebar shows the encoded bytes, `[ 10, 2, 97, 49, 17, 0, … ]`, and the decoded object `{ deviceId: "a1", value: 21.5, active: false }`.
+The debug sidebar shows the encoded bytes, `[ 114, 13, 72, 101, 108, 108, … ]`, and the decoded object `{ optionalString: "Hello, World!" }`.
 
-To start from a finished flow, use **Menu > Import > Examples > @pauldeng/node-red-contrib-protobuf**. Each example has a comment node that explains it.
+To start from a finished flow, use **Menu > Import > Examples > @pauldeng/node-red-contrib-protobuf**. Each example has a comment node that explains it. The examples use the official test schemas and samples of the protobuf project.
 
 ## Options by task
 
@@ -73,14 +73,14 @@ The help tab of each node in the editor describes every option. This table shows
 | Handle an invalid payload in a Catch node | encode | **Invalid payload**: **Raise error**. |
 | Get 64-bit numbers that JSON can carry | decode | **Object options**, **Longs**: **String**. This is the default. |
 | Get default values and empty lists in the output | decode | **Object options**: **Defaults**, **Empty arrays**, **Empty objects**. |
-| Keep `device_id` instead of `deviceId` | protobuf-file | Select **Keep case**. |
+| Keep `optional_string` instead of `optionalString` | protobuf-file | Select **Keep case**. |
 | Load a changed schema file without a deploy | protobuf-file | Select **Watch file**. This is the default. |
 
 ## Schema sources
 
 The **Source** setting of the `protobuf-file` node has two values.
 
-- **File path**: **Proto path** names one or more `.proto` files, separated by commas. The node also loads the files that they import. A relative path starts in the directory where Node-RED runs.
+- **File path**: **Proto path** names one or more `.proto` files, separated by commas. The node also loads the files that they import. It finds an import next to the file that imports it, or from the folder of a file in **Proto path**. A relative path starts in the directory where Node-RED runs.
 - **Inline definition**: The schema is text in the editor. It must be complete, because the node cannot load an `import` from text. Use a file for a schema with imports.
 
 **Proto path** can also name one binary descriptor file (`.binpb`, `.desc`, or `.protoset`). It must be the only path. Make it with `protoc`, or with `buf`:
@@ -132,6 +132,8 @@ Proto3 does not send a field that has its default value (`false`, `0`, `""`). Af
 - On encode, the node does not find a missing required field inside `google.protobuf.Any` (ProtoJSON and Text Format). Text Format output shows the bytes of such a message.
 - An inline schema cannot use `import`.
 - A descriptor file cannot be mixed with other paths. The package does not write descriptors.
+- protobuf.js writes a field name in Text Format in snake case. If the name in the schema is not in snake case, such as `fieldName7`, the output has `field_name7`.
+- ProtoJSON output drops a negative zero of a proto3 field. The ProtoJSON name of a proto2 group is in camel case, and not in lower case as in `protoc`.
 - These protobuf.js issues are open. Each one has a link:
   - [#2452](https://github.com/protobufjs/protobuf.js/issues/2452): With no `package`, an unqualified nested type name can resolve to a top-level type with the same name. Add a `package`, or write `Outer.Inner`.
   - [#2461](https://github.com/protobufjs/protobuf.js/issues/2461): A 64-bit default above 2^53 loses its low bits.

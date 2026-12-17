@@ -1,20 +1,20 @@
 {
   "d20-delimited-truncated": {
-    "reason": "protobufjs 8.8.0 #2420 (decode respects declared lengths) and 8.8.1 #2439 (length prefixes) change the error text; the decode node now reads the frame length with reader.size()",
+    "reason": "protobufjs 8.8.0 #2420 (decode respects declared lengths) and 8.8.1 #2439 (length prefixes) change the error text; the decode node now reads the frame length with reader.size() and says that the message is truncated",
     "caught": [
-      "Error: Wire format is invalid: index out of range: 11 + 9 > 18"
+      "Error: Wire format is invalid: truncated message: index out of range: 11 + 9 > 18"
     ]
   },
   "d27-invalid-wire": {
-    "reason": "protobufjs 8.8.0 #2420 (decode respects declared lengths): the error text changed",
+    "reason": "protobufjs 8.8.0 #2420 (decode respects declared lengths): the error text changed, and the decode node says that the message is truncated",
     "caught": [
-      "Error: Wire format is invalid: index out of range: 3 + 1 > 3"
+      "Error: Wire format is invalid: truncated message: index out of range: 3 + 1 > 3"
     ]
   },
   "l06-decode-invalid-wire": {
-    "reason": "protobufjs 8.8.0 #2420 (decode respects declared lengths): the error text changed",
+    "reason": "protobufjs 8.8.0 #2420 (decode respects declared lengths): the error text changed, and the decode node says that the message is truncated",
     "caught": [
-      "Error: Wire format is invalid: index out of range: 3 + 1 > 3"
+      "Error: Wire format is invalid: truncated message: index out of range: 3 + 1 > 3"
     ]
   },
   "d25-nested-missing-required-inline": {

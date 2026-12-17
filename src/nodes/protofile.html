@@ -256,7 +256,7 @@
         </div>
         <div class="form-row">
             <label for="node-config-input-keepCase">Keep case</label>
-            <input type="checkbox" id="node-config-input-keepCase"> <span class="protobuf-note">Keep names such as <code>device_id</code></span>
+            <input type="checkbox" id="node-config-input-keepCase"> <span class="protobuf-note">Keep names such as <code>optional_string</code></span>
         </div>
     </div>
 </script>
@@ -271,7 +271,7 @@ Loads a protobuf schema for the encode and decode nodes.
 
 ### Proto path
 
-The path of a `.proto` file. Separate several files with commas. The node also loads the files that they import. Example: `/flows/protos/messages.proto,/flows/protos/common.proto`.
+The path of a `.proto` file. Separate several files with commas. The node also loads the files that they import. It finds an import next to the file that imports it, or from the folder of a file in this field. Example: `/flows/protos/messages.proto,/flows/protos/common.proto`.
 
 You can also give one descriptor file. A descriptor file holds a compiled schema. It must be the only path. Make it on your own machine with `protoc`. This package does not contain or run `protoc`.
 
@@ -291,7 +291,7 @@ Applies to a file path. When a listed file or an imported file changes, the node
 
 ### Keep case
 
-By default, protobuf.js changes `device_id` to `deviceId` in JavaScript objects. With **Keep case**, the name stays `device_id`. The setting does not change ProtoJSON, which uses `deviceId`, or Text Format, which uses `device_id`. Every node that uses this schema follows the setting. Guide: [protobuf.js parse options](https://protobufjs.github.io/protobuf.js/IParseOptions.html).
+By default, protobuf.js changes `optional_string` to `optionalString` in JavaScript objects. With **Keep case**, the name stays `optional_string`. The setting does not change ProtoJSON, which uses `optionalString`, or Text Format, which uses `optional_string`. Every node that uses this schema follows the setting. Guide: [protobuf.js parse options](https://protobufjs.github.io/protobuf.js/IParseOptions.html).
 
 ### Validate
 
@@ -309,19 +309,19 @@ Guides: [Feature settings for Editions](https://protobuf.dev/editions/features/)
 
 ### Example
 
-A small proto3 schema:
+A part of the official proto3 test schema of protobuf:
 
 ```proto
 syntax = "proto3";
 
-message SensorReading {
-    string device_id = 1;
-    double value = 2;
-    optional bool active = 3;
+package protobuf_test_messages.proto3;
+
+message TestAllTypesProto3 {
+    string optional_string = 14;
 }
 ```
 
-Load it, and then enter `SensorReading` in the **Type** field. A plain proto3 field loses the values `false`, `0`, and `""`. The `optional` field `active` keeps them.
+Load it, and then enter `protobuf_test_messages.proto3.TestAllTypesProto3` in the **Type** field. The full schema is in the package: `examples/protos/test_messages_proto3.proto`.
 
 ### References
 

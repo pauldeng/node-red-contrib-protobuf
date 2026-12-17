@@ -205,14 +205,14 @@ Decodes a protobuf binary buffer into a JavaScript object.
 ### Options
 
 - **Schema**: The schema node. The **Type** list shows the message types of this schema. You can also type a name that is not in the list.
-- **Type**: The full name of the message, with its package, for example `examples.Sensor`. The node needs a name from this field or from `msg.protobufType`.
+- **Type**: The full name of the message, with its package, for example `protobuf_test_messages.proto3.TestAllTypesProto3`. The node needs a name from this field or from `msg.protobufType`.
 
 ### Delimited
 
 The buffer holds many messages. Each message has its byte length before it. By default, the node sends one message for each item. **Delimited output** can change this to one message with an array. If a frame is not valid, the node reports an error and sends nothing. One exception is in **Details**. For a buffer with two frames, the array output gives this payload:
 
 ```json
-[ { "test": "first" }, { "test": "second" } ]
+[ { "optionalString": "Hello, World!" }, { "repeatedString": ["Hello", "world"] } ]
 ```
 
 Guide: [Streaming multiple messages](https://protobuf.dev/programming-guides/techniques/#streaming).
@@ -220,22 +220,22 @@ Guide: [Streaming multiple messages](https://protobuf.dev/programming-guides/tec
 ### Output format
 
 - **JavaScript object**: The default. The object options below apply.
-- **ProtoJSON**: A JSON value that follows the ProtoJSON rules. It is an object for most messages. A 64-bit number and a bytes value are strings. A well-known type can give another value: a Timestamp gives a string, and a BoolValue gives `true` or `false`. Example: `{ "color": "GREEN", "big": "9007199254740993", "data": "Af8=" }`. Guide: [ProtoJSON format](https://protobuf.dev/programming-guides/json/).
-- **Text Format**: A string, for example `color: GREEN` and `big: 9007199254740993` on two lines. Guide: [Text Format specification](https://protobuf.dev/reference/protobuf/textformat-spec/).
+- **ProtoJSON**: A JSON value that follows the ProtoJSON rules. It is an object for most messages. A 64-bit number and a bytes value are strings. A well-known type can give another value: a Timestamp gives a string, and a BoolValue gives `true` or `false`. Examples: `{ "optionalInt64": "9223372036854775807" }` and `{ "optionalBytes": "AQI=" }`. Guide: [ProtoJSON format](https://protobuf.dev/programming-guides/json/).
+- **Text Format**: A string, for example `optional_int64: 9223372036854775807`. Guide: [Text Format specification](https://protobuf.dev/reference/protobuf/textformat-spec/).
 
 With ProtoJSON or Text Format, the object options do not apply. The dialog hides them and keeps their values. A missing required field is an error, and the node sends nothing.
 
 ### Object options
 
-The section is closed when all options have their default value. Its title shows how many options are not the default. Each option name below links to the protobuf.js guide. The examples use a schema that has these fields: enum `color`, repeated `numbers`, map `labels`, bytes `data`, int64 `big`, double `ratio`, and oneof `choice` with the field `text`.
+The section is closed when all options have their default value. Its title shows how many options are not the default. Each option name below links to the protobuf.js guide. The examples use the official proto3 test schema of protobuf, `examples/protos/test_messages_proto3.proto`.
 
-- [Enums](https://protobufjs.github.io/protobuf.js/IConversionOptions.html): Gives the name or the number of an enum value. Default: String. Example: `GREEN` as String gives `"GREEN"`. As Number it gives `1`.
-- [Longs](https://protobufjs.github.io/protobuf.js/IConversionOptions.html): Gives a 64-bit integer as String, Number, BigInt, or Long object. Default: String. Example: String gives `"9007199254740993"`. BigInt gives `9007199254740993n`.
-- [Bytes](https://protobufjs.github.io/protobuf.js/IConversionOptions.html): Gives a bytes value as base64 text, base64url text, Array, or Buffer. Default: String (base64). Example: Bytes `fb ff` give `"+/8="`, `"-_8"`, `[251,255]`, or `<Buffer fb ff>`.
-- [Defaults](https://protobufjs.github.io/protobuf.js/IConversionOptions.html): Adds the default value of each field that is not set. A oneof field and a proto3 `optional` field stay absent. A message field that is not set is `null`. It includes **Empty arrays** and **Empty objects**, so the dialog disables these two. Default: off. Example: An empty message gets `"color": "RED"`, `"numbers": []`, `"big": "0"`, and the other defaults.
-- [Empty arrays](https://protobufjs.github.io/protobuf.js/IConversionOptions.html): Adds an empty array for each unset repeated field. Default: off. Example: `{}` becomes `{ "numbers": [] }`.
-- [Empty objects](https://protobufjs.github.io/protobuf.js/IConversionOptions.html): Adds an empty object for each unset map field. Default: off. Example: `{}` becomes `{ "labels": {} }`.
-- [Virtual oneofs](https://protobufjs.github.io/protobuf.js/IConversionOptions.html): Adds a property with the name of the oneof. Its value is the name of the field that is set. Default: off. Example: Field `text` is set, so the object also has `"choice": "text"`.
+- [Enums](https://protobufjs.github.io/protobuf.js/IConversionOptions.html): Gives the name or the number of an enum value. Default: String. Example: String gives `"repeatedNestedEnum": ["FOO", "BAR", "BAZ"]`. Number gives `[0, 1, 2]`.
+- [Longs](https://protobufjs.github.io/protobuf.js/IConversionOptions.html): Gives a 64-bit integer as String, Number, BigInt, or Long object. Default: String. Example: String gives `"optionalInt64": "9223372036854775807"`. BigInt gives `9223372036854775807n`.
+- [Bytes](https://protobufjs.github.io/protobuf.js/IConversionOptions.html): Gives a bytes value as base64 text, base64url text, Array, or Buffer. Default: String (base64). Example: The byte `fb` gives `"+w=="`, `"-w"`, `[251]`, or `<Buffer fb>`.
+- [Defaults](https://protobufjs.github.io/protobuf.js/IConversionOptions.html): Adds the default value of each field that is not set. A oneof field and a proto3 `optional` field stay absent. A message field that is not set is `null`. It includes **Empty arrays** and **Empty objects**, so the dialog disables these two. Default: off. Example: An empty message gets `"optionalInt32": 0`, `"optionalInt64": "0"`, `"repeatedInt32": []`, and the other defaults.
+- [Empty arrays](https://protobufjs.github.io/protobuf.js/IConversionOptions.html): Adds an empty array for each unset repeated field. Default: off. Example: An empty message gets `"repeatedInt32": []` and the other lists.
+- [Empty objects](https://protobufjs.github.io/protobuf.js/IConversionOptions.html): Adds an empty object for each unset map field. Default: off. Example: An empty message gets `"mapInt32Int32": {}` and the other maps.
+- [Virtual oneofs](https://protobufjs.github.io/protobuf.js/IConversionOptions.html): Adds a property with the name of the oneof. Its value is the name of the field that is set. Default: off. Example: Field `oneof_uint32` is set, so the object also has `"oneofField": "oneofUint32"`.
 - [JSON floats](https://protobufjs.github.io/protobuf.js/IConversionOptions.html): Gives `NaN` and `Infinity` as strings. Default: off. Example: `NaN` becomes `"NaN"`.
 
 > [!WARNING]
@@ -250,16 +250,13 @@ With JavaScript object output, a proto2 message that lacks a required field at t
 
 ### Example
 
-With message type `TestType` selected, a buffer decodes to:
+With the official test schema and the message type `protobuf_test_messages.proto3.TestAllTypesProto3`, the bytes `72 0d 48 65 6c 6c 6f 2c 20 57 6f 72 6c 64 21` decode to:
 
 ```json
-{
-    "timestamp": 1533295590569,
-    "foo": 1.5,
-    "bar": true,
-    "test": "hello"
-}
+{ "optionalString": "Hello, World!" }
 ```
+
+This is the sample [`HelloWorld`](https://github.com/protocolbuffers/protobuf/blob/v37.0/conformance/binary_json_conformance_suite.cc#L2481) of the protobuf conformance tests.
 
 ### References
 

@@ -26,7 +26,7 @@ The package has three Node-RED node types and one shared module.
 
 ## Schema loading
 
-- **File path**: `Root.loadSync` loads one or more paths, and the files that they import.
+- **File path**: `Root.loadSync` loads one or more paths, and the files that they import. protobuf.js looks for an import next to the file that imports it. `addImportFolders` then also looks in the folder of each configured file, as `protoc --proto_path` does, and in the folder of Google files inside protobuf.js.
 - **Inline definition**: `protobufjs.parse` reads the text. An inline schema cannot use `import`.
 - **Descriptor file**: A path that ends in `.binpb`, `.desc`, or `.protoset` is one `FileDescriptorSet`. `loadDescriptor` renames fields so that they match the names that the `.proto` parser gives. It generates the code of each type at load, so that a bad field name fails at load (CVE-2026-144580). A descriptor must be the only path.
 - The admin route `POST /protobuf-file/types` runs the same loader. It needs the `flows.write` permission. It loads only the path or text that it receives. It does not list directories.
@@ -51,7 +51,7 @@ At deploy, the node also watches the configured files before it reads them. A ch
 | --- | --- |
 | Strict | `verify`, then a check for base64 in bytes strings, then `create`. |
 | Convert plain object | `fromObject`, then `verify` of the message. |
-| ProtoJSON | `protojson.fromJson`, or `fromJsonString` for a string. |
+| ProtoJSON | `protojson.fromJson`, or `fromJsonString` for a string. `STRING_VALUE_TYPES` lists the Google types for which a string is the value and not JSON text. |
 | Text Format | `textformat.fromText`. The payload must be a string. |
 
 - `verify` reads default values. A message with a missing required field passes. If the type can contain a required field, the node verifies `toObject(message)` instead.
@@ -62,7 +62,7 @@ At deploy, the node also watches the configured files before it reads them. A ch
 ## Decode
 
 - A plain message uses `messageType.decode`. A delimited buffer goes through `readFrames`. It reads the length with `reader.size()`, calls `reader.skip(length)`, and decodes the bytes of the frame alone. A frame that protobuf.js rejects then cannot move the reader. `skip` throws if the buffer ends inside a frame.
-- The output format is one of three. The object format uses `toObject` with the object options. ProtoJSON and Text Format use the `protojson` and `textformat` extensions of protobuf.js.
+- The output format is one of three. The object format uses `toObject` with the object options. ProtoJSON and Text Format use the `protojson` and `textformat` extensions of protobuf.js. `toText` of 8.8.1 writes raw characters for a 64-bit map key, so `useDecimalKeys` first changes each key to its number.
 - A missing required field raises a `ProtocolError`. protobuf.js does not say at which level the field is missing. The node sends the partial message only if these three conditions are true: the output format is the object, and the instance is of the requested type, and that type cannot contain itself. In all other cases the node reports an error and sends nothing. For a delimited buffer, one error stops the whole buffer.
 - The checks "can contain a required field", "can contain bytes", and "can contain itself" walk the type once. They keep the answer for each type (`createReachCheck`). A field that cannot be resolved counts as a match, so the node takes the careful path. Do not call `resolveAll()` at load: an inline schema with an unused unresolvable type must still load.
 - **Delimited output**: one message for each item, or one message with an array. The node removes the payload from a shallow copy of the message. It clones this copy for each item and sets the payload. Thus it never clones the input buffer.

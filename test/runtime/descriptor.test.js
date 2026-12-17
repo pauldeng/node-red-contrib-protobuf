@@ -3,7 +3,7 @@
 // names as the .proto file, in real Node-RED. Run with: npm run test:runtime
 //
 // Assets (no test needs protoc; the exact commands are in the .proto files):
-//   test/assets/edition2026.binpb          protoc -I examples/protos --include_imports --descriptor_set_out=test/assets/edition2026.binpb edition2026.proto
+//   test/assets/edition2026.binpb          protoc -I test/assets --include_imports --descriptor_set_out=test/assets/edition2026.binpb edition2026.proto
 //   test/assets/descriptor/rich.binpb      see rich.proto
 //   test/assets/descriptor/missing-import.binpb   see missing-import.proto
 const { after, before, describe, test } = require("node:test");
@@ -20,7 +20,7 @@ const RICH = path.join(ASSETS, "descriptor", "rich.binpb");
 const RICH_PROTO = path.join(ASSETS, "descriptor", "rich.proto");
 const MISSING_IMPORT = path.join(ASSETS, "descriptor", "missing-import.binpb");
 const ED = path.join(ASSETS, "edition2026.binpb");
-const ED_PROTO = path.resolve(ASSETS, "..", "..", "examples", "protos", "edition2026.proto");
+const ED_PROTO = path.join(ASSETS, "edition2026.proto");
 const ED_TYPE = "examples.edition2026.Edition2026Type";
 const NOT_LOADED = /Proto file could not be loaded/;
 const RELOADED = /Protobuf file changed on disk\. Reloaded\./;

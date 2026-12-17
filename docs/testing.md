@@ -28,7 +28,7 @@ CI runs `test:ci` on Node.js 24 and 26. A second CI job runs `npm run test:ui` a
 Focused runs:
 
 ```bash
-node --test --test-name-pattern "ProtoJSON" test/runtime/formats.test.js
+node --test --test-name-pattern "ProtoJSON" test/runtime/conformance.test.js
 npx playwright test test/ui/formats.spec.js
 ```
 
@@ -50,7 +50,9 @@ Everything else runs in a real Node-RED. The Docker suite uses the same helper. 
 
 ## Test data
 
-- `test/assets/`: schemas for the tests. `edition2026.binpb` is the descriptor that protoc 37 made. The golden bytes of example 09 are in `test/helpers/edition2026-golden.js`.
+- `test/assets/protobuf-conformance/`: the official samples of the protobuf project, with the results of `protoc` and of Google's Python library. `test/runtime/conformance.test.js` sends all of them through real nodes: the valid samples in both directions, and the invalid samples that the nodes must refuse. See `test/assets/protobuf-conformance/README.md`.
+- Use an official sample, with its URL in a comment, for each new example, document, or conversion test. Write your own schema only for a condition that the official schemas do not have, such as a required field in edition 2026 or a broken file.
+- `test/assets/`: other schemas. `edition2026.binpb` is the descriptor that protoc 37 made from `edition2026.proto`. Its golden bytes, also from protoc, are in `test/helpers/edition2026-golden.js`.
 - `test/assets/protobufjs-tests-data/`: the `.proto` files of the installed protobuf.js tag. Some files are invalid on purpose. The tests assert their errors.
 - `test/assets/upgrade/`: the output of the published 2.0.2 for 84 cases, in `expected.json`. `test/runtime/upgrade.test.js` deploys the saved flows again and compares each case with `expected.json` plus `changes.json`. The match is exact. Each intended change needs an entry in `changes.json` with a reason. An entry that equals 2.0.2 fails. See `test/assets/upgrade/README.md`.
 

@@ -140,7 +140,9 @@ module.exports = function (RED) {
                 return { message: messageType.create(payload) };
             }
             catch (error) {
-                return { error: new Error(`${messageText} ${error.message}`) };
+                // protobuf.js gives an internal error for an Any whose "@type" is empty or ends with a slash.
+                const isEmptyAny = node.inputConversion === 'protojson' && /^Cannot read properties of undefined/.test(error.message);
+                return { error: new Error(`${messageText} ${isEmptyAny ? 'Check each Any: its "@type" must end with a message type name.' : error.message}`) };
             }
         }
 

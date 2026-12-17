@@ -25,7 +25,8 @@ For flows that match one of these cases. Each case gave wrong data or a differen
 - **Empty Type field.** An empty **Type** gave `messageType.verify is not a function` in encode and `messageType.decode is not a function` in decode. Both nodes now give the error "No protobuf type supplied!". Encode gives this error also with **Warn and drop**, where 2.0.2 wrote a warning. Set **Type** or `msg.protobufType`.
 - **Status after a partial frame.** After a partial frame in delimited mode, the status stays **Message incomplete**. It was **Processed**. Change any Status node that waits for **Processed**.
 - **Delimited decode and a payload that is not a `Buffer`.** The error is now "Wire format is invalid: illegal buffer", with a red status. It was `illegal buffer`, with no status. Send a `Buffer`.
-- **Error text.** A strict encode warning or error now includes the reason, for example `color: enum value expected`. Change any flow that compares this text.
+- **Example schemas.** The examples now use the official test schemas of the protobuf project. The old files in `examples/protos/`, such as `proto3.proto` and `sensor.proto`, are gone. If your flow uses one of them, copy the file from version 2.0.2 to your own folder and change **Proto path**.
+- **Error text.** A decode error for a buffer that is cut short now says "truncated message". A strict encode warning or error now includes the reason, for example `color: enum value expected`. Change any flow that compares this text.
 
 ### Added
 
@@ -33,11 +34,14 @@ For flows that match one of these cases. Each case gave wrong data or a differen
 - Binary descriptor files. **Proto path** accepts one `.binpb`, `.desc`, or `.protoset` file. **Validate**, **Watch file**, and **Keep case** work as for a `.proto` file.
 - Protobuf Edition 2026. The examples `09 edition 2026 round trip` and `10 protojson and text format` show the new features.
 - **Type** suggests the message types of the selected schema in encode and decode. Free text still works.
+- Tests with 883 official samples of the protobuf conformance suite. The nodes must refuse the 574 samples that are invalid.
 - Help text for each option, with an example and a link.
 - The `npm run profile` and `npm run check:docs` commands for contributors.
 
 ### Fixed
 
+- An import of `google/protobuf/descriptor.proto`, `json_enumvalue_options.proto`, `type.proto`, `api.proto`, or `source_context.proto` failed, although protobuf.js has these files. A schema with custom options needs the first one.
+- An import failed if its path started in the folder of the main schema and the file that imports it was in a different folder. The node now finds it, as `protoc --proto_path` does.
 - Delimited decode lost all frames after a frame with a missing nested field, and reported **Processed**. A new install of 2.0.2 gets protobuf.js 8.8.1, so it had this fault. Each frame is now decoded from its own bytes.
 - **Watch file** did not work for a schema that imports a bundled Google type, such as `google/protobuf/timestamp.proto`.
 - A schema file or an import that was absent at deploy never loaded. It now loads when it appears, if its folder was there at deploy, or when the import line is removed. A failed reload keeps the last good schema.

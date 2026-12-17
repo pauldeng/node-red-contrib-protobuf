@@ -14,6 +14,24 @@ function splitProtopath (protopath) {
     return paths.length > 1 ? paths : paths[0];
 }
 
+// protobuf.js has more Google files than the ones that it uses from memory, such as descriptor.proto.
+const GOOGLE_FILES = path.join(path.dirname(require.resolve('protobufjs')), 'google', 'protobuf') + path.sep;
+
+// protobuf.js looks for an import next to the file that imports it. If it is not there, look in the
+// folder of each configured file, as protoc does with --proto_path, and then in protobuf.js itself.
+function addImportFolders (root, paths) {
+    const resolvePath = root.resolvePath;
+    const folders = [...paths.map((file) => path.dirname(file)), path.resolve(GOOGLE_FILES, '..', '..')];
+    root.resolvePath = (origin, target) => {
+        const first = resolvePath(origin, target);
+        // A configured file has no origin. It is only where its path says.
+        if (!origin || fs.existsSync(first)) {
+            return first;
+        }
+        return folders.map((folder) => path.join(folder, target)).find((file) => fs.existsSync(file)) || first;
+    };
+}
+
 // A binary FileDescriptorSet (made by protoc --descriptor_set_out) is chosen by its extension.
 const DESCRIPTOR_FILE = /\.(binpb|desc|protoset)$/i;
 
@@ -95,14 +113,16 @@ function loadProtoRoot (protopath, keepCase, root = new Root()) {
         }
         return loadDescriptor(paths[0], keepCase === true, root);
     }
+    addImportFolders(root, paths);
     return root.loadSync(paths, { keepCase: keepCase === true });
 }
 
 // The files on disk that a load used or tried. protobuf.js lists bundled
 // Google types ("google/protobuf/timestamp.proto") too, and it always uses the
-// bundled copy, even if a real file has that path. Those are not watched.
+// bundled copy, even if a real file has that path. Those are not watched, and
+// neither are the Google files in the folder of protobuf.js.
 function filesToWatch (root) {
-    return root.files.filter((file) => file && !protobufjs.common.get(file));
+    return root.files.filter((file) => file && !protobufjs.common.get(file) && !file.startsWith(GOOGLE_FILES));
 }
 
 // Parse an inline protobuf definition string into a Root. Inline schemas

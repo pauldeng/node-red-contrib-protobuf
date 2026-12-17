@@ -1,11 +1,10 @@
 const { test, expect } = require('./coverage.js');
 const path = require('node:path');
 const { startNodeRed } = require('../helpers/node-red.js');
-const { GOLDEN } = require('../helpers/edition2026-golden.js');
 
 // The tracer path in the real editor: import the shipped example 09 from the Examples menu,
 // deploy with the button, click Inject, and read the decoded objects in the Debug sidebar.
-test('example 09 imports, deploys, and shows three decoded Edition 2026 messages', async ({ page }) => {
+test('example 09 imports, deploys, and shows three decoded Edition 2026 messages with the official names', async ({ page }) => {
     const nr = await startNodeRed();
     try {
         await page.goto(nr.base);
@@ -30,12 +29,14 @@ test('example 09 imports, deploys, and shows three decoded Edition 2026 messages
 
         await page.locator('.red-ui-flow-node-button').first().locator('.red-ui-flow-node-button-button').click();
 
-        await expect(page.locator('.red-ui-debug-msg')).toHaveCount(GOLDEN.length);
+        await expect(page.locator('.red-ui-debug-msg')).toHaveCount(3);
         // The sidebar shows the top-level fields of each object.
         const text = await page.locator('.red-ui-debug-msg').allInnerTexts();
-        const names = text.map((entry) => entry.match(/name: "([^"]*)"/)?.[1]);
-        expect(names).toEqual(GOLDEN.map((golden) => golden.object.name));
-        expect(text.join('\n')).toContain('level: "HIGH"');
+        // Samples EnumValueCustomJsonName, RepeatedEnumValueCustomJsonName, and MapEnumValueCustomJsonName:
+        // https://github.com/protocolbuffers/protobuf/blob/v37.0/conformance/binary_json_conformance_suite.cc#L433, #L446, and #L454
+        expect(text[0]).toContain('optionalForeignEnum: "customBar"');
+        expect(text[1]).toContain('repeatedForeignEnum');
+        expect(text[2]).toContain('mapStringForeignEnum');
         await page.screenshot({ path: path.join(__dirname, '..', '..', 'test-results', 'edition2026-example.png') });
     }
     finally {

@@ -14,14 +14,16 @@ const { startNodeRed } = require("../helpers/node-red.js");
 
 const run = promisify(execFile);
 const PACKAGE = "@pauldeng/node-red-contrib-protobuf";
-const PROTO = "node_modules/@pauldeng/node-red-contrib-protobuf/examples/protos/proto3.proto";
-const PAYLOAD = { timestamp: 1533295590569, foo: 1.5, bar: true, test: "Docker packaged flow", noMoreSnakeCase: true };
+const PROTO = "node_modules/@pauldeng/node-red-contrib-protobuf/examples/protos/test_messages_proto3.proto";
+// The official sample HelloWorld: https://github.com/protocolbuffers/protobuf/blob/v37.0/conformance/binary_json_conformance_suite.cc#L2481
+const TYPE = "protobuf_test_messages.proto3.TestAllTypesProto3";
+const PAYLOAD = { optionalString: "Hello, World!" };
 const FLOW = [
   { id: "tab", type: "tab", label: "docker smoke" },
   { id: "pf", type: "protobuf-file", protopath: PROTO, watchFile: false },
   { id: "in", type: "inject", z: "tab", props: [{ p: "payload", v: JSON.stringify(PAYLOAD), vt: "json" }], wires: [["enc"]] },
-  { id: "enc", type: "encode", z: "tab", protofile: "pf", protoType: "TestType", wires: [["dec"]] },
-  { id: "dec", type: "decode", z: "tab", protofile: "pf", protoType: "TestType", wires: [["out"]] },
+  { id: "enc", type: "encode", z: "tab", protofile: "pf", protoType: TYPE, wires: [["dec"]] },
+  { id: "dec", type: "decode", z: "tab", protofile: "pf", protoType: TYPE, wires: [["out"]] },
   { id: "out", type: "debug", z: "tab", complete: "payload", targetType: "msg", tosidebar: true, wires: [] },
 ];
 
@@ -59,7 +61,7 @@ describe("protobuf Docker integration", () => {
   it("packs the files needed by Node-RED and the shipped examples", () => {
     for (const file of [
       "package.json", "src/index.js", "src/nodes/protofile.js", "src/nodes/protofile.html", "src/nodes/encode.js", "src/nodes/encode.html",
-      "src/nodes/decode.js", "src/nodes/decode.html", "examples/04 proto3 round trip.json", "examples/protos/proto3.proto", "README.md", "CHANGELOG.md", "LICENSE",
+      "src/nodes/decode.js", "src/nodes/decode.html", "examples/04 proto3 round trip.json", "examples/protos/test_messages_proto3.proto", "examples/protos/LICENSE", "README.md", "CHANGELOG.md", "LICENSE",
     ]) {
       assert.ok(packed.includes(file), `${file} is missing from npm pack output`);
     }
@@ -82,6 +84,8 @@ describe("protobuf Docker integration", () => {
   });
 
   it("serves the protobuf-file types route over HTTP from the package", async () => {
-    assert.deepEqual(await nr.api("POST", "/protobuf-file/types", { protopath: PROTO }), { ok: true, types: ["TestType"] });
+    const { ok, types } = await nr.api("POST", "/protobuf-file/types", { protopath: PROTO });
+    assert.equal(ok, true);
+    assert.ok(types.includes(TYPE));
   });
 });

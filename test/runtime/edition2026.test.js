@@ -4,18 +4,18 @@
 // rules. Run with: npm run test:runtime
 //
 // Golden bytes: made by protoc 37.0 from text-format input, for example
-//   protoc -I examples/protos --encode=examples.edition2026.Edition2026Type edition2026.proto \
+//   protoc -I test/assets --encode=examples.edition2026.Edition2026Type edition2026.proto \
 //     <<< 'name: "beta" count: 0 level: LOW detail { id: "d2" }' | xxd -p
 // test/assets/edition2026.binpb (used by a later step) is made with
-//   protoc -I examples/protos --include_imports --descriptor_set_out=test/assets/edition2026.binpb \
+//   protoc -I test/assets --include_imports --descriptor_set_out=test/assets/edition2026.binpb \
 //     edition2026.proto
 const { after, before, describe, it } = require("node:test");
 const assert = require("node:assert/strict");
+const path = require("node:path");
 const { startNodeRed } = require("../helpers/node-red.js");
 const { GOLDEN } = require("../helpers/edition2026-golden.js");
 
-const FILE =
-  "node_modules/@pauldeng/node-red-contrib-protobuf/examples/protos/edition2026.proto";
+const FILE = path.join(__dirname, "..", "assets", "edition2026.proto");
 const ED_TYPE = "examples.edition2026.Edition2026Type";
 
 // A body whose nested Detail has no id (LEGACY_REQUIRED): name "beta", level LOW, detail { note: "x" }.
@@ -121,7 +121,7 @@ describe("edition 2026 round trip", () => {
 // Missing required fields. Every case has its own decode node, a Catch node for it, and a
 // barrier: after the case input, a valid input goes through the same node. When the valid output
 // arrives, anything the case input would have sent has arrived too (messages keep their order).
-const EDITION_ONLY = {}; // the schema file of the example
+const EDITION_ONLY = {}; // the schema file test/assets/edition2026.proto
 const P2 = 'syntax = "proto2";\n';
 const SCHEMAS = {
   flat: P2 + "message Flat { required string name = 1; optional int32 n = 2; }",

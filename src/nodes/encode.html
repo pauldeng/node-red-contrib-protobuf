@@ -144,14 +144,14 @@ Encodes a JavaScript object into a protobuf binary buffer.
 ### Options
 
 - **Schema**: The schema node. The **Type** list shows the message types of this schema. You can also type a name that is not in the list.
-- **Type**: The full name of the message, with its package, for example `examples.Sensor`. The node needs a name from this field or from `msg.protobufType`.
+- **Type**: The full name of the message, with its package, for example `protobuf_test_messages.proto3.TestAllTypesProto3`. The node needs a name from this field or from `msg.protobufType`.
 
 ### Delimited
 
 The node writes the byte length before each message. Use it for streams and files that hold many messages. Send an array to put many messages in one buffer. This array makes one buffer with two messages:
 
 ```json
-[ { "test": "first" }, { "test": "second" } ]
+[ { "optionalString": "Hello, World!" }, { "repeatedString": ["Hello", "world"] } ]
 ```
 
 With **Delimited**, the outer array is always the list of messages. If **Type** is `google.protobuf.ListValue` or `google.protobuf.Value`, send `[ [1, 2] ]` for one message that holds the list `[1, 2]`.
@@ -163,9 +163,9 @@ Guide: [Streaming multiple messages](https://protobuf.dev/programming-guides/tec
 The setting decides how the node reads `msg.payload`.
 
 - **Strict**: The node checks the object as it is. A string for an enum or a 64-bit number is invalid. A string for a bytes field must be base64 or base64url. Both forms work, with or without padding.
-- **Convert plain object**: protobuf.js converts the object first. Enum names and strings for 64-bit numbers then become valid. Base64 text is also valid. `{ "color": "GREEN", "big": "9007199254740993", "data": "Af8=" }` is valid for a schema with the enum `color`, the int64 `big`, and the bytes `data`.
-- **ProtoJSON**: The payload follows the ProtoJSON rules. Write a 64-bit number above 2^53 as a string, such as `"9007199254740993"`, also in JSON text. Without quotation marks it loses its low digits. Guide: [ProtoJSON format](https://protobuf.dev/programming-guides/json/).
-- **Text Format**: The payload is a string, for example `bar: true`. Write a 64-bit number without quotation marks. Write a bytes value as a quoted byte string, such as `data: "\001\377"`. It is not base64. Guide: [Text Format specification](https://protobuf.dev/reference/protobuf/textformat-spec/).
+- **Convert plain object**: protobuf.js converts the object first. Enum names and strings for 64-bit numbers then become valid. Base64 text is also valid. For example, `{ "repeatedNestedEnum": ["FOO", "BAR", "BAZ"] }`, `{ "optionalInt64": "9223372036854775807" }`, and `{ "optionalBytes": "AQI=" }` are valid for the official proto3 test schema.
+- **ProtoJSON**: The payload follows the ProtoJSON rules. Write a 64-bit number above 2^53 as a string, such as `"9223372036854775807"`, also in JSON text. Without quotation marks it loses its low digits. Guide: [ProtoJSON format](https://protobuf.dev/programming-guides/json/).
+- **Text Format**: The payload is a string, for example `optional_int64: 9223372036854775807`. Write a 64-bit number without quotation marks. Write a bytes value as a quoted byte string, such as `optional_bytes: "\001\002"`. It is not base64. Guide: [Text Format specification](https://protobuf.dev/reference/protobuf/textformat-spec/).
 
 For ProtoJSON, a string payload is JSON text. The exceptions are the Google types that ProtoJSON writes as a string: `Timestamp`, `Duration`, `FieldMask`, `Value`, `StringValue`, `BytesValue`, `Int64Value`, `UInt64Value`, `FloatValue`, and `DoubleValue`. If **Type** is one of these, the string is the value itself. Thus this node accepts the ProtoJSON output of the decode node. To send JSON text for one of these types, put a JSON node before this node.
 
@@ -173,7 +173,7 @@ With ProtoJSON, an unknown field, bad base64, or a missing required field is an 
 
 ### Invalid payload
 
-The setting decides what the node does when the payload does not fit the type. The text of the error gives the reason, for example `foo: number expected`.
+The setting decides what the node does when the payload does not fit the type. The text of the error gives the reason, for example `optionalInt32: integer expected`.
 
 - **Warn and drop**: The node writes a warning and sends nothing.
 - **Raise error**: The node reports an error. A Catch node can handle it.
@@ -185,18 +185,13 @@ Guide: [Handling errors in Node-RED](https://nodered.org/docs/user-guide/handlin
 
 ### Example
 
-With message type `TestType` selected, this payload:
+With the official test schema and the message type `protobuf_test_messages.proto3.TestAllTypesProto3`, this payload:
 
 ```json
-{
-    "timestamp": 1533295590569,
-    "foo": 1.5,
-    "bar": true,
-    "test": "hello"
-}
+{ "optionalString": "Hello, World!" }
 ```
 
-becomes a buffer such as `<Buffer 09 00 90 ca 9f f8 4f 76 42 ...>`.
+becomes `<Buffer 72 0d 48 65 6c 6c 6f 2c 20 57 6f 72 6c 64 21>`. This is the sample [`HelloWorld`](https://github.com/protocolbuffers/protobuf/blob/v37.0/conformance/binary_json_conformance_suite.cc#L2481) of the protobuf conformance tests.
 
 ### References
 

@@ -23,7 +23,7 @@ Use this map to find the smallest file for a change.
 ## Examples
 
 - `examples/*.json`: flows for the import menu. The file name is the menu text.
-- `examples/protos/*.proto`: the schemas of the flows.
+- `examples/protos/`: the schemas of the flows. They are exact copies of the official test schemas of protobuf v37.0, with their license. Do not edit them.
 - Change an example, `test/runtime/examples.test.js`, and the example list in `test/ui/node-red-protobuf.spec.js` together.
 
 ## Tests
@@ -32,7 +32,7 @@ Use this map to find the smallest file for a change.
 - `test/ui/`: Playwright editor tests. `coverage.js` collects the editor coverage.
 - `test/docker/protofile-real-server.test.js`: the packed package in Docker.
 - `test/helpers/`: `node-red.js` (the Node-RED process), `table.js` (case tables), `edition2026-golden.js`.
-- `test/assets/`: schemas, descriptors, the 2.0.2 record (`upgrade/`), and protobuf.js test data.
+- `test/assets/`: schemas, descriptors, the official samples (`protobuf-conformance/`), the 2.0.2 record (`upgrade/`), and protobuf.js test data.
 
 ## Scripts
 

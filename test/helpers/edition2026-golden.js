@@ -1,6 +1,9 @@
 "use strict";
 
-// protoc bodies (no length prefix) and the objects the decode node gives for them.
+// Bodies (no length prefix) that protoc 37.0 made from test/assets/edition2026.proto, and the objects the
+// decode node gives for them. They are not official samples: the official Edition 2026 schema has no
+// required field and no nested message. The official samples of Edition 2026 are in conformance.test.js:
+// https://github.com/protocolbuffers/protobuf/blob/v37.0/conformance/binary_json_conformance_suite.cc#L433
 const GOLDEN = [
   {
     hex: "0a05616c70686110071a01611a016220022a080a02643112026e31",

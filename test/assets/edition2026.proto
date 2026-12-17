@@ -1,4 +1,4 @@
-// Protobuf Editions example schema (edition 2026).
+// Test schema for edition 2026 with a required field, which the official test schema does not have.
 // Edition 2026 has the same wire format and field syntax as edition 2024.
 // Symbols are local by default, so a type that another file imports needs
 // `export`. A type that only this file uses can say `local`.

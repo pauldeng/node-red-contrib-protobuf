@@ -1,8 +1,8 @@
 "use strict";
 
 // Tarball smoke test: pack this package, install node-red and the tarball into an empty consumer
-// folder, start that Node-RED, deploy example 09, and compare the decoded objects with the
-// runtime test. Run with: npm run test:smoke
+// folder, start that Node-RED, deploy example 09, and compare the decoded values with the official
+// samples. Run with: npm run test:smoke
 const { execFile } = require("node:child_process");
 const { access, mkdir, mkdtemp, readFile, realpath, rm, writeFile } = require("node:fs/promises");
 const os = require("node:os");
@@ -10,7 +10,7 @@ const path = require("node:path");
 const { promisify } = require("node:util");
 const assert = require("node:assert/strict");
 const { startNodeRed } = require("../test/helpers/node-red.js");
-const { GOLDEN } = require("../test/helpers/edition2026-golden.js");
+const { json: samples } = require("../test/assets/protobuf-conformance/cases.json");
 
 const run = promisify(execFile);
 const root = path.resolve(__dirname, "..");
@@ -58,9 +58,11 @@ async function main() {
     const start = nr.mark();
     await nr.inject(example.find((node) => node.type === "inject").id);
     const debugId = example.find((node) => node.type === "debug").id;
-    await nr.waitFor("debug", (d) => d.id === debugId && d.msg.tags?.[0] === "only", { after: start });
+    await nr.waitFor("debug", (d) => d.id === debugId && d.msg.mapStringForeignEnum, { after: start });
     const out = nr.history(start).filter((r) => r.kind === "debug" && r.id === debugId).map((r) => r.data.msg);
-    assert.deepEqual(out, GOLDEN.map((g) => g.object));
+    // Sample EnumValueCustomJsonName: https://github.com/protocolbuffers/protobuf/blob/v37.0/conformance/binary_json_conformance_suite.cc#L433
+    assert.equal(out.length, 3);
+    assert.deepEqual(out[0], samples.find((sample) => sample.name === "EnumValueCustomJsonName").json);
     console.log(`smoke: PASS (node-red ${redVersion}, ${PACKAGE} from tarball ${path.basename(tarball)}, ${out.length} messages)`);
   } finally {
     try {

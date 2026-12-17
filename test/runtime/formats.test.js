@@ -20,7 +20,10 @@ const protoPath = path.join(dir, "m.proto");
 fs.writeFileSync(protoPath, PROTO);
 
 // The expected bytes come from protobuf.js directly, not from the nodes.
-// A Google type can also be the type of the whole message. The bytes are from protoc 37.
+// A Google type can also be the type of the whole message. The suite of protobuf has these types only as
+// fields, so these bytes are not samples of it. protoc 37.0 made them, for example for Timestamp:
+//   echo 'seconds: 1700000000' | protoc --encode=google.protobuf.Timestamp google/protobuf/timestamp.proto
+// The schemas are in https://github.com/protocolbuffers/protobuf/tree/v37.0/src/google/protobuf
 const googlePath = path.join(dir, "google.proto");
 const GOOGLE_FILES = ["duration", "empty", "field_mask", "struct", "timestamp", "wrappers"];
 fs.writeFileSync(googlePath, 'syntax = "proto3";\n' + GOOGLE_FILES.map((name) => `import "google/protobuf/${name}.proto";\n`).join(""));
@@ -99,12 +102,9 @@ for (const inputConversion of ["protojson", "fromObject"]) {
   add({ id: `encode-after-padding-${inputConversion}`, node: "encode", config: { inputConversion }, payload: { vt: "json", v: '{"n":"x","b":"AA==junk"}' }, warned: ["Message is not valid under selected message type. invalid encoding"], status: { fill: "yellow", text: "Message invalid" } });
 }
 
-// Encode: each input gives the bytes that protobuf.js gives.
+// Encode: conformance.test.js has the plain conversions. These cases are about the node settings.
 const json = (value) => ({ vt: "json", v: JSON.stringify(value) });
 const str = (value) => ({ vt: "str", v: value });
-add({ id: "encode-protojson-object", node: "encode", config: { inputConversion: "protojson" }, payload: json(PROTOJSON), out: [HEX], status: OK });
-add({ id: "encode-protojson-text", node: "encode", config: { inputConversion: "protojson" }, payload: str(JSON.stringify(PROTOJSON)), out: [HEX], status: OK });
-add({ id: "encode-protojson-field-names", node: "encode", config: { inputConversion: "protojson" }, payload: json({ n: "x", child: { n: "z" } }), out: [hex(encoded({ n: "x", child: { n: "z" } }))], status: OK });
 add({ id: "encode-textformat", node: "encode", config: { inputConversion: "textformat" }, payload: str(TEXT_INPUT), out: [HEX], status: OK });
 add({ id: "encode-delimited-protojson", node: "encode", config: { inputConversion: "protojson", delimited: true }, payload: json([{ n: "a" }, { n: "b", c: "beta" }]), out: [FRAMES], status: OK });
 add({ id: "encode-delimited-protojson-text", node: "encode", config: { inputConversion: "protojson", delimited: true }, payload: json(['{"n":"a"}', '{"n":"b","c":"beta"}']), out: [FRAMES], status: OK });
@@ -141,7 +141,6 @@ const OBJECT = '{"n":"x","big":"9007199254740993","b":"AQID","c":"B","t":{"secon
 for (const [name, config] of Object.entries({ absent: {}, object: { outputFormat: "object" }, unknown: { outputFormat: "xml" }, "other-options": { outputFormat: "protojsonx", longsType: "Number" } })) {
   add({ id: `decode-${name}`, node: "decode", config, payload: bin(HEX), out: [name === "other-options" ? OBJECT.replace('"9007199254740993"', "9007199254740992").replace('"1577934245"', "1577934245") : OBJECT], status: OK });
 }
-add({ id: "decode-protojson", node: "decode", config: { outputFormat: "protojson" }, payload: bin(HEX), out: [JSON.stringify(PROTOJSON)], status: OK });
 add({ id: "decode-textformat", node: "decode", config: { outputFormat: "textformat" }, payload: bin(HEX), out: [TEXT], status: OK });
 // The options of the object format do not change the other two formats.
 add({ id: "decode-protojson-ignores-options", node: "decode", config: { outputFormat: "protojson", longsType: "Number", bytesType: "Buffer", enumsType: "Number", decodeDefaults: true }, payload: bin(HEX), out: [JSON.stringify(PROTOJSON)], status: OK });
@@ -179,6 +178,15 @@ const ROUND_TRIP = { outputFormat: "protojson", inputConversion: "protojson" };
 for (const [name, bytes] of Object.entries(GOOGLE_BYTES)) {
   add({ id: `google-${name}`, node: "decode>encode", ...google(name), config: ROUND_TRIP, payload: bin(bytes), out: [bytes], status: OK });
 }
+// protobuf.js keeps a 64-bit map key as raw characters. The text must have the number, at each level. The
+// suite of protobuf has such keys only at the top level (sample Int64MapField), so protoc 37.0 made these
+// bytes and this text, with the official schema:
+// https://github.com/protocolbuffers/protobuf/blob/v37.0/src/google/protobuf/test_messages_proto3.proto
+const KEYS = { pf: "official", type: "protobuf_test_messages.proto3.TestAllTypesProto3" };
+const KEYS_HEX = "9201221220ca030d08808080808080808080011001da030d08ffffffffffffffffff01100282031712158a041209ffffffffffffffff110300000000000000ba04230a016b121e121cea03040800100afa0312094e61bc0000000000110400000000000000";
+const KEYS_TEXT = ["optional_nested_message {", "  corecursive {", "    map_int64_int64 {", "      key: -9223372036854775808", "      value: 1", "    }", "    map_uint64_uint64 {", "      key: 18446744073709551615", "      value: 2", "    }", "  }", "}", "repeated_nested_message {", "  corecursive {", "    map_sfixed64_sfixed64 {", "      key: -1", "      value: 3", "    }", "  }", "}", "map_string_nested_message {", "  key: \"k\"", "  value {", "    corecursive {", "      map_sint64_sint64 {", "        key: 0", "        value: 5", "      }", "      map_fixed64_fixed64 {", "        key: 12345678", "        value: 4", "      }", "    }", "  }", "}"];
+add({ id: "textformat-nested-64-bit-keys", node: "decode", ...KEYS, config: { outputFormat: "textformat" }, payload: bin(KEYS_HEX), out: [KEYS_TEXT.join("\n")], status: OK });
+add({ id: "textformat-nested-64-bit-keys-back", node: "encode", ...KEYS, config: { inputConversion: "textformat" }, payload: str(KEYS_TEXT.join("\n")), out: [KEYS_HEX], status: OK });
 // A delimited array is always the list of messages. A message that is a list needs its own array.
 const LIST = GOOGLE_BYTES.ListValue;
 const VALUE_LIST = GOOGLE_BYTES["Value-list"];
@@ -189,6 +197,7 @@ add({ id: "google-delimited-two-value-lists", node: "encode", ...google("Value")
 defineTable("ProtoJSON and Text Format", {
   configs: [
     { id: "pf", type: "protobuf-file", protopath: protoPath, watchFile: false },
+    { id: "official", type: "protobuf-file", protopath: path.join(__dirname, "..", "..", "examples", "protos", "test_messages_proto3.proto"), watchFile: false },
     { id: "google", type: "protobuf-file", protopath: googlePath, watchFile: false },
   ],
   cases,

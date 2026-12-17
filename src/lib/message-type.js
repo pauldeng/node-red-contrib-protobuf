@@ -31,6 +31,7 @@ function createReachCheck (test) {
 }
 const canContainRequired = createReachCheck((field) => field.required);
 const canContainBytes = createReachCheck((field) => field.type === 'bytes');
+const canContainLongKeys = createReachCheck((field) => field.map && protobufjs.types.long[field.keyType] !== undefined);
 // protobuf.js does not say which level of a message lacks a required field. The partial message
 // is the requested type only if that type cannot appear below itself.
 const canContainItself = createReachCheck((field, type) => field.resolvedType === type);
@@ -101,4 +102,4 @@ function createNodeHelpers (node) {
     return { setStatus, completeWithError, resolveMessageType };
 }
 
-module.exports = { canContainBytes, canContainItself, canContainRequired, createNodeHelpers };
+module.exports = { canContainBytes, canContainItself, canContainLongKeys, canContainRequired, createNodeHelpers };
