@@ -1,0 +1,9 @@
+// Source of delimited.binpb. Remake it from the repository root with:
+//   protoc -I test/assets/descriptor --include_imports --descriptor_set_out=test/assets/descriptor/delimited.binpb delimited.proto
+// (protoc 37.0)
+edition = "2023";
+message Outer {
+  message Detail { string id = 1; }
+  Detail first_detail = 1 [features.message_encoding = DELIMITED];
+  Detail second_detail = 2 [features.message_encoding = DELIMITED];
+}

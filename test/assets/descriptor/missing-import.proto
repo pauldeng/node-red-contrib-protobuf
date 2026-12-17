@@ -1,0 +1,6 @@
+// Source of missing-import.binpb: a descriptor made WITHOUT --include_imports, so dep.proto is absent. Remake it with:
+//   protoc -I test/assets/descriptor --descriptor_set_out=test/assets/descriptor/missing-import.binpb missing-import.proto
+// (protoc 37.0)
+syntax = "proto3";
+import "dep.proto";
+message M { Dep d = 1; }

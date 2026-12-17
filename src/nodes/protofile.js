@@ -1,4 +1,5 @@
 const protobufjs = require('protobufjs');
+const descriptor = require('protobufjs/ext/descriptor');
 const { Root } = protobufjs;
 const fs = require('fs');
 const path = require('path');
@@ -12,11 +13,88 @@ function splitProtopath (protopath) {
     return protopath.includes(',') ? protopath.split(',').map((part) => part.trim()) : protopath;
 }
 
-// Load one or more proto files into a protobuf.js Root.
+// A binary FileDescriptorSet (made by protoc --descriptor_set_out) is chosen by its extension.
+const DESCRIPTOR_FILE = /\.(binpb|desc|protoset)$/i;
+
+// Give the fields and oneofs of a descriptor set the names that the .proto parser gives them.
+// fromDescriptor() takes a field name from jsonName, and protoc makes jsonName in a different way.
+// Returns [type, field id, jsonName] for each changed field, because ProtoJSON needs the original.
+function useProtoFileNames (set, keepCase) {
+    const { camelCase, lcFirst } = protobufjs.util;
+    const GROUP = 10;
+    const jsonNames = [];
+    const setName = (field, isEdition) => {
+        field.jsonName = keepCase ? field.name : camelCase(field.name);
+        // In an edition, this type can only be a DELIMITED field, which keeps its own name.
+        // protoc does not write it there, but protobuf.js does.
+        if (field.type === GROUP && !isEdition) {
+            field.jsonName = lcFirst(field.typeName.split('.').pop());
+        }
+    };
+    const visit = (message, scope, isEdition, bundled) => {
+        if (message.options && message.options.mapEntry) {
+            return;
+        }
+        const type = `${scope}.${message.name}`;
+        // For a .proto file, protobuf.js uses its own copy of the Google types, and that copy has fixed names.
+        const bundledFields = bundled?.[message.name]?.fields || {};
+        for (const field of message.field) {
+            jsonNames.push([type, field.number, field.jsonName || protobufjs.util.jsonName(field.name)]);
+            setName(field, isEdition);
+            field.jsonName = Object.keys(bundledFields).find((name) => bundledFields[name].id === field.number) || field.jsonName;
+        }
+        message.extension.forEach((field) => setName(field, isEdition));
+        if (!keepCase) {
+            message.oneofDecl.forEach((oneof) => { oneof.name = camelCase(oneof.name); });
+        }
+        message.nestedType.forEach((nested) => visit(nested, type, isEdition));
+    };
+    for (const file of set.file) {
+        const bundled = protobufjs.common.get(file.name)?.nested?.google?.nested?.protobuf?.nested;
+        const isEdition = file.syntax === 'editions';
+        file.messageType.forEach((message) => visit(message, file.package ? `.${file.package}` : '', isEdition, bundled));
+        file.extension.forEach((field) => setName(field, isEdition));
+    }
+    return jsonNames;
+}
+
+// Load a descriptor set. root.files is the path itself, not the source names inside
+// the set, so the watcher sees the file that changes.
+function loadDescriptor (file, keepCase, root) {
+    root.files.push(file);
+    const bytes = fs.readFileSync(file);
+    let loaded;
+    try {
+        const set = descriptor.FileDescriptorSet.decode(bytes);
+        const jsonNames = useProtoFileNames(set, keepCase);
+        loaded = Root.fromDescriptor(set);
+        jsonNames.forEach(([type, id, jsonName]) => { loaded.lookupType(type).fieldsById[id].jsonName = jsonName; });
+        // Generate the code of each type now. A name that only a .proto file would reject, such as
+        // 1field, then fails here and not at the first message (CVE-2026-144580).
+        collectTypeNames(loaded).forEach((name) => loaded.lookupType(name).setup());
+    }
+    catch (error) {
+        throw new Error(`${file} is not a usable descriptor set (make it with --include_imports): ${error.message}`, { cause: error });
+    }
+    if (collectTypeNames(loaded).length === 0) {
+        throw new Error(`${file} has no message type.`);
+    }
+    loaded.files = root.files;
+    return loaded;
+}
+
+// Load one or more proto files, or one descriptor set, into a protobuf.js Root.
 // The caller can pass the Root: loadSync fills root.files with every path it
 // tried before it reads one, so the list is still there after a throw.
 function loadProtoRoot (protopath, keepCase, root = new Root()) {
-    return root.loadSync(splitProtopath(protopath), { keepCase: keepCase === true });
+    const paths = [].concat(splitProtopath(protopath));
+    if (paths.some((file) => DESCRIPTOR_FILE.test(file))) {
+        if (paths.length > 1) {
+            throw new Error('A descriptor file (.binpb, .desc, .protoset) must be the only path.');
+        }
+        return loadDescriptor(paths[0], keepCase === true, root);
+    }
+    return root.loadSync(paths, { keepCase: keepCase === true });
 }
 
 // The files on disk that a load used or tried. protobuf.js lists bundled

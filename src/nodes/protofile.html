@@ -182,10 +182,10 @@
     <div id="protobuf-file-row">
         <div class="form-row">
             <label for="node-config-input-protopath"><i class="fa fa-file-code-o"></i> Proto path</label>
-            <input type="text" id="node-config-input-protopath" placeholder="/path/to/schema.proto">
+            <input type="text" id="node-config-input-protopath" placeholder="/path/to/schema.proto or schema.binpb">
         </div>
         <div class="form-tips" id="node-config-protopath-tip">
-            Use commas to load multiple .proto files.
+            Use commas to load multiple .proto files. Or give one descriptor file: .binpb, .desc, or .protoset.
         </div>
         <div class="form-row">
             <label for="node-config-input-watchFile"><i class="fa fa-refresh"></i> Watch file</label>
@@ -225,7 +225,7 @@ Loads one or more protobuf schema files for encode and decode nodes.
 
 : Name (string) : Optional display name shown in the configuration nodes panel and in the encode/decode proto file dropdown. Defaults to the file name when blank.
 : Source (select) : Where the schema comes from - a file path (default) or an inline definition typed into the editor.
-: Proto path (string) : Path to a `.proto` file. Use commas to load multiple files.
+: Proto path (string) : Path to a `.proto` file, or to one descriptor file (`.binpb`, `.desc`, `.protoset`). Use commas to load multiple `.proto` files.
 : Watch file (boolean) : Reloads the protobuf root when any configured file changes.
 : Keep case (boolean) : Passes `keepCase` to protobuf.js so snake_case field names stay unchanged.
 
@@ -238,6 +238,10 @@ Example: `/flows/protos/messages.proto,/flows/protos/common.proto`.
 By default protobuf.js converts snake_case field names to camelCase. Enable `keepCase` to keep snake_case names in encoded and decoded objects.
 
 Example: `device_id` stays `device_id` instead of becoming `deviceId`.
+
+### Descriptor file
+
+A descriptor file holds a compiled schema. Make it with `protoc` on your own machine: `protoc --include_imports --descriptor_set_out=schema.binpb schema.proto`. Give its path as the only path. Keep case, Validate, and Watch file work as for a `.proto` file. This package does not run or contain `protoc`.
 
 ### Source: file path vs inline
 

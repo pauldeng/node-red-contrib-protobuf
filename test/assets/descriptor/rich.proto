@@ -1,0 +1,33 @@
+// Source of rich.binpb. Remake it from the repository root with:
+//   protoc -I test/assets/descriptor --include_imports --descriptor_set_out=test/assets/descriptor/rich.binpb rich.proto
+// (protoc 37.0)
+syntax = "proto2";
+package rich;
+import "google/protobuf/timestamp.proto";
+import "google/protobuf/struct.proto";
+import "google/protobuf/any.proto";
+
+message Outer {
+  required string device_id = 1;
+  optional google.protobuf.Timestamp seen_at = 2;
+  map<string, Inner> by_key = 3;
+  oneof the_choice { int32 first_one = 4; string second_one = 5; }
+  repeated group Result = 6 { optional string url_name = 7; }
+  // protoc and protobuf.js make different JavaScript names for these fields.
+  repeated group MyGroup = 8 { optional string x = 1; }
+  optional string addr_1 = 9;
+  optional string _tag = 10;
+  optional string user_id = 11 [json_name = "uid"];
+  optional string digit = 12 [json_name = "1digit"];
+  optional google.protobuf.Value val = 13;
+  optional google.protobuf.Any any = 14;
+  extensions 100 to 199;
+
+  message Inner {
+    optional int32 in_val = 1;
+    message Deep { optional int32 deep_val = 1; }
+    optional Deep deep_one = 2;
+  }
+}
+
+extend Outer { optional int32 ext_field_a = 100; }
