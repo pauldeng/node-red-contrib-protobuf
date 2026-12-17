@@ -150,7 +150,7 @@ Proto3 does not send a field that has its default value (`false`, `0`, `""`). Af
 
 Decode is synchronous. A small hostile buffer can make a very large object. An empty sub-message has only 2 bytes, but protobuf.js makes a list or a map for each of its repeated and map fields. The option **Drop hostile buffers** of the decode node stops this. It is on by default, also for the nodes of an older flow.
 
-The node counts these items while it decodes: messages, lists, maps, strings, bytes values, and 64-bit values. In Text Format, each number is also an item. Above 1,000,000 items in one payload, it reports an error and sends nothing. A payload larger than 16 MB can make one item for each 16 bytes. Fields that are not in the schema do not count.
+The node counts these items while it decodes: messages, lists, maps, strings, bytes values, and 64-bit values. In Text Format, each number is also an item, and lines in very deep messages count more. Above 1,000,000 items in one payload, it reports an error and sends nothing. A payload larger than 16 MB can make one item for each 16 bytes. Fields that are not in the schema do not count.
 
 Measured on one machine with Node.js 26 and the default heap limit:
 

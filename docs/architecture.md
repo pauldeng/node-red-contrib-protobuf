@@ -86,5 +86,5 @@ Node-RED lists `examples/*.json` under **Import > Examples > @pauldeng/node-red-
 
 The profile (`npm run profile`) shows that the own code is 0 to 21 percent of the CPU time in a flow. Node-RED routing is about half. Do not optimize own code without a profile that shows a gain.
 
-- Decode memory grows much faster than the input for hostile data. `src/nodes/decode.js` counts what protobuf.js makes and stops at a limit: `countMessages` gives each message type a constructor that counts, and `countedReads` counts strings, bytes, and 64-bit values. `countedTextReads` also counts the other numbers, because Text Format writes a line for each. See "Untrusted input" in the README.
+- Decode memory grows much faster than the input for hostile data. `src/nodes/decode.js` counts what protobuf.js makes and stops at a limit: `countMessages` gives each message type a constructor that counts, and `countedReads` counts strings, bytes, and 64-bit values. `countedTextReads` also counts the other numbers, because Text Format writes a line for each. `countIndentation` counts the spaces before the lines of deep messages. See "Untrusted input" in the README.
 - A schema load and `POST /protobuf-file/types` block the event loop for the time of the load. A schema with 40 types took about 50 ms.

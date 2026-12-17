@@ -146,6 +146,22 @@ const countedTextReads = {
         return list;
     }]))
 };
+// protobuf.js makes the spaces before each line of Text Format one by one. In a deep message, they use
+// much more memory than the value. Above 6 levels, 4 levels use about as much memory as one item.
+function countIndentation (type, message, depth = 0) {
+    for (const field of type.fieldsArray) {
+        const value = message[field.name];
+        if (!Object.hasOwn(message, field.name) || value === null || value === undefined) {
+            continue;
+        }
+        const values = field.map || field.repeated ? Object.values(value) : [value];
+        // A map entry has a line for the key and a line for the value, one level lower.
+        count(values.length * (field.map ? 2 : 1) * Math.max(0, depth - 6) / 4);
+        if (field.resolvedType instanceof protobufjs.Type) {
+            values.forEach((one) => countIndentation(field.resolvedType, one, depth + (field.map ? 2 : 1)));
+        }
+    }
+}
 // The first call replaces Reader.create, so make it before convertPayload() keeps the function.
 protobufjs.Reader.create(Buffer.alloc(0));
 
@@ -175,7 +191,13 @@ function convertPayload (payloadBudget, convert) {
 function decodeToObject (messageType, message, node) {
     if (node.outputFormat !== 'object') {
         try {
-            return node.outputFormat === 'protojson' ? protojson.toJson(messageType, message) : textformat.toText(messageType, message);
+            if (node.outputFormat === 'protojson') {
+                return protojson.toJson(messageType, message);
+            }
+            if (budget) {
+                countIndentation(messageType, message);
+            }
+            return textformat.toText(messageType, message);
         }
         catch (error) {
             // For example, an Any message whose type is not in the schema.

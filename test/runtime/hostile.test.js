@@ -17,6 +17,14 @@ const list = (name, length, head = "") => hex(field(name).uint32(length + head.l
 const EMPTY_MESSAGE = hex(field("repeatedNestedMessage").uint32(0));
 const anyHead = (length) => hex(protobuf.Writer.create().uint32(10).string(`type.googleapis.com/${TYPE}`).uint32(18).uint32(length));
 
+const deep = (n) => {
+  let head = list("repeatedInt32", n);
+  for (let level = 0; level < 90; level++) {
+    head = list("recursiveMessage", n, head);
+  }
+  return head;
+};
+
 const MANY = 1_100_000;
 const SMALL = 100_000;
 // An empty message of the official type has 85 lists and maps. It takes 100 times fewer of them.
@@ -30,6 +38,8 @@ const cases = {
   "empty strings": { unit: hex(field("repeatedString").uint32(0)), config: { outputFormat: "protojson" } },
   "64-bit numbers in a packed list": { head: (n) => list("repeatedInt64", n), unit: "01", config: { outputFormat: "protojson" } },
   "numbers in a packed list, Text Format": { head: (n) => list("repeatedInt32", n), unit: "01", config: { outputFormat: "textformat" } },
+  // The spaces before each line use more memory than the number.
+  "numbers 90 levels deep, Text Format": { many: 60_000, small: 5_000, head: deep, unit: "01", config: { outputFormat: "textformat" } },
   "empty messages of a large type": { ...LARGE_TYPE, unit: hex(field("repeatedNestedMessage").uint32(2).uint32(18).uint32(0)), config: { outputFormat: "protojson" } },
   "empty frames": { ...LARGE_TYPE, unit: "00", config: { outputFormat: "protojson", delimited: true, delimitedOutput: "array" } },
   "empty messages inside an Any": { head: (n) => list("optionalAny", (n * EMPTY_MESSAGE.length) / 2, anyHead((n * EMPTY_MESSAGE.length) / 2)), unit: EMPTY_MESSAGE, config: { outputFormat: "protojson" } },
